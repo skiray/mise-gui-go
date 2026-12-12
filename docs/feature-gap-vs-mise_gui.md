@@ -49,7 +49,7 @@
 |---|---|---|---|
 | 扫描根管理 | ✅ 增 / 删 / **启用·暂停** / 父子目录自动去重 / 危险目录二次确认 | ✅ 增删、启用/暂停、父子去重 | |
 | **危险目录风险确认** | ✅ Windows 磁盘根、UNC 根、`/`、macOS 卷根、Linux 挂载点弹确认（不检查家目录） | ✅ 上述位置 + 家目录弹确认 | 本项目多检查家目录 |
-| **扫描根启用/暂停 + 包含关系去重** | ✅ 持久化 `project_scan_directories.json` | ✅ 设置里保存暂停列表；父子去重 | |
+| 扫描根持久化 | ✅ `project_scan_directories.json`，保留 `enabled` | ✅ 存在 `settings.json`，用 `disabledScanDirs` 记录暂停项 | |
 | 扫描深度/数量上限 | ✅ 3 层、每根 240 目录 / 80 项目 | ✅ `project.DefaultLimits()` 为 6 层、全局 5000 项 | 参数口径不同 |
 | 识别 `.tool-versions`、`.node-version` 等 | ✅ `mise.toml` / `mise.local.toml` / `.mise.local.toml` / `.tool-versions` / idiomatic 文件 | ✅ 另支持 `.mise.toml`、`.rust-toolchain`、`mise/config.toml`、`.mise/config.toml` | 本项目扫描面更宽 |
 | 项目覆盖展示 | ✅ 5 列表格（项目/工具/项目版本/全局版本/扫描根） | ◐ 卡片 + 工具胶囊 | 缺「来自哪个扫描根」 |
@@ -111,44 +111,6 @@
 
 ---
 
-## 优先级建议
-
-估算按本项目现有代码结构（store 单包 + MyGo 视图）粗估，含测试。
-
-> 2026-12-12 修复轮已完成：历史详情/取消状态、mise trust 项目入口、项目页 200 条历史列表、mise/config.toml 扫描。下面只列仍未做的事项。
-
-### P0 — 已完成（2026-12-12）
-
-| # | 事项 | 状态 |
-|---|---|---|
-| 1 | mise 本体检查更新 + 一键升级 | ✅ GitHub 检查 + `mise self-update --yes`；渠道探测仍可加强 |
-| 2 | 历史 exitCode / durationMs / level / 摘要字段 | ✅ 已保存；详情显示 exitCode / durationMs |
-| 3 | 自动刷新：仪表盘轮询 + 项目/配置变化重读 | ✅ 5 秒轮询；配置文件变化后重读 |
-| 4 | 配置页结构化面板 + 输入校验 | ✅ 运行时设置、代理、Java 别名、校验 |
-
-### P1 — 已完成（2026-12-12）
-
-| # | 事项 | 状态 |
-|---|---|---|
-| 5 | 卸载整个工具 | ✅ 工具页按钮 |
-| 6 | 远端各版本线最新建议 + rolling 标记 | ✅ 推荐版本 + rolling 徽章 |
-| 7 | 确认面板补齐复制/影响文件/后续命令 | ✅ 风险提示仍以卸载场景为主 |
-| 8 | 项目扫描根启用/暂停、父子去重、危险目录确认 | ✅ |
-| 9 | 失败后清理 mise 残留锁文件 | ✅ |
-| 10 | 应用自身更新 | ◐ 已接 MyGo Updater；发布版需在 `mygo.json` 配置 `updates` 和签名 |
-| 11 | **安装全新工具**（Tool/Version 输入 + 远端候选） | 0.5 d |
-
-### P2 — 仍待打磨
-
-| # | 事项 | 工作量 |
-|---|---|---|
-| 12 | 项目覆盖表格视图（含扫描根列） | 0.5 d |
-| 13 | 工具分类 / 描述 | 0.5 d |
-| 14 | 诊断命令（`current` / `which` / `env -J`） | 0.5 d |
-| 15 | 侧栏折叠 + 窄屏 Drawer（窗口最小尺寸已做） | 0.5 d |
-
----
-
 ## 本项目比参考多出的
 
 - 中英双语（参考中文硬编码）。
@@ -161,37 +123,6 @@
 - 历史记录上限 200（参考 40），且总览/设置页都能点开详情。
 - mise 缺失时的安装引导页、单实例互斥 + 聚焦事件、命令可取消、系统信息卡更完整。
 
-## 本轮更新（2026-12-12）
-
-以下是本轮对 `mise-gui-go` 实际完成的改动，以及它们对应到本文档的位置。这里记录的是**本项目已做到什么**，不是参考项目的功能。
-
-| 类别 | 已完成 | 对应位置 |
-|---|---|---|
-| 历史记录 | 新增命令、取消状态、exitCode、durationMs、level、stdout/stderr 及摘要；总览最近活动、设置页历史列表都可点开详情对话框 | §1、§6 |
-| 历史视图 | 设置页列出上限 200 条记录；详情显示命令、成功/失败/取消、时间、错误、stdout/stderr，并支持复制命令 | §6 |
-| 语言持久化 | 修复重启后语言被主题加载写回中文的问题；英文设置在第二次重启后仍保留 | §5 |
-| Windows 单实例 | 命名互斥体之外增加命名事件；第二次启动会恢复、显示并聚焦已有窗口 | §5 |
-| 取消任务 | 命令与项目扫描使用独立取消函数，停止扫描不会清掉命令的取消函数 | §2、§3 |
-| 异步结果 | dry-run 预览、远端版本列表、可清理列表都带请求 ID，旧请求的迟到结果不会覆盖当前操作 | §2 |
-| 卸载并移除配置 | `unuse` 按请求版本和来源配置文件执行，使用 `--path`/`--global`、`--no-prune`，不再依赖启动目录或误删全部请求 | §2 |
-| 项目扫描 | 支持 `mise/config.toml`、`.mise/config.toml`、`.local` 变体，以及 `.rust-toolchain` 等项目配置 | §3 |
-| 配置页 | 可打开并创建尚不存在的全局配置；支持 `.mise.local.toml` 和新布局配置路径 | §4 |
-| mise trust | 项目读取报 untrusted 时，卡片提供“信任此配置”并自动重扫该项目 | §3 |
-| 工具页 | 增加“含预发布”过滤和“升级到大版本”（`--bump`）入口 | §2 |
-| 读取目录 | mise 默认在用户主目录运行，避免从项目目录启动时把项目版本混入全局总览 | §1、§3 |
-| 写盘可靠性 | 设置、历史、mise.toml 改为临时文件 + 替换，降低崩溃时截断文件的概率 | 工程改进 |
-| mise 本体更新 | 仪表盘新增 GitHub 更新检查 + `mise self-update --yes` 一键升级 | §1 |
-| 自动刷新 | 仪表盘 5 秒轮询；项目/配置页检测到文件变化后重读 | §1、§3、§4 |
-| 结构化配置 | 新增运行时设置、代理、Java 别名面板及输入校验；结果进入原有 diff/确认流程 | §4 |
-| 卸载整个工具 | 工具页新增“卸载整个工具”（`uninstall --all` + 移除全局配置） | §2 |
-| 远端建议 | 安装面板新增按大版本线推荐（≤5 条）和 rolling 徽章 | §2 |
-| 锁文件清理 | 命令失败后清理 mise 新增/报错的 lockfile | §2 |
-| 扫描根管理 | 启用/暂停、父子去重、危险目录确认 | §3 |
-| 应用更新 | 接入 MyGo Updater；发布版需配置 `mygo.json` 的 updates 与签名 | §7 |
-| 测试 / CI | 补充历史详情、配置创建、新布局扫描、异步请求、单实例聚焦等回归测试；新增 Windows CI 和 `LICENSE` | 工程改进 |
-
-> 仍未完成的功能差距见上面的 P0/P1/P2 表，主要是 mise 本体升级、自动刷新、结构化配置面板、扫描根启用/暂停、确认面板补齐和参考项目的滚动 channel/exitCode/durationMs 等。
-
 ## 两边都没有（想拉开差距可以补）
 
 - `mise untrust`（本项目只有项目页的 trust 入口，没有信任管理/撤销列表）。
@@ -199,20 +130,3 @@
 - `mise registry` / `mise plugins` 浏览。
 - `[tasks]` 段的编辑。
 - 全局快捷键。
-
-
----
-
-## 核对记录（2026-12-12）
-
-- 参考仓库：`git clone https://github.com/likaia/mise_gui.git`，HEAD = `db111d7dc616d21c9b527ca708600da74201376a`，`pubspec.yaml` = `1.0.8+9`；GitHub API：190 stars、MIT、默认分支 master、最后 push 2026-05-18。
-- 自动刷新与最近活动：`lib/features/dashboard/presentation/dashboard_page.dart` 的 `_autoRefreshInterval = Duration(seconds: 5)`、`WidgetsBindingObserver`；`lib/repositories/dashboard_repository.dart` 的 `recentHistory.take(3)`。
-- 历史：`lib/services/history_service.dart` 的 `maxEntries = 40`；`lib/models/app_models.dart` 的 `HistoryEntry` 字段；`lib/shared/ui/history_entry_dialog.dart` 的 stdout/stderr 双面板与命令复制。
-- 项目扫描：`lib/services/project_scan_service.dart` 的 `maxDepth = 3`、`maxDirectoriesPerRoot = 240`、`maxProjectsPerRoot = 80`；`lib/services/scan_directory_service.dart` 的 `enabled` 与父子去重。
-- 危险目录：`lib/features/projects/presentation/projects_page.dart` 的 `scanDirectoryRiskForPath` 只覆盖 Windows 磁盘根、UNC 根、`/`、macOS 卷、Linux 挂载点，**不包含家目录**。
-- 项目页重试/搜索：参考只有整页「重新扫描」，没有单项目重试或搜索；`_workspaceConfigNames` 只列 `mise.toml` / `mise.local.toml` / `.mise.local.toml`。
-- 工具页：`lib/features/tools/presentation/tools_page.dart` 的 `selectVersionSuggestions`（按大版本取最新、`take(5)`）、卸载整工具命令、`_appendLogLines`（末 80 行）；`lib/services/mise_action_service.dart` 的 lockfiles 清理。
-- 设置确认面板：`lib/shared/ui/action_preview_dialog.dart` 的命令复制、影响文件、影响范围、风险提示。
-- 配置页：`lib/services/config_service.dart` 的 5 个运行时设置、4 组代理（大小写双写）、Java alias；`lib/features/config/presentation/config_page.dart` 的三态布尔下拉、整数/空白/代理 URI 校验、Java 别名至少 1 条。
-- 应用自身更新：`lib/services/app_update_service.dart` 的 `tags?per_page=1` + 版本比较 + release body；`lib/app/bootstrap/app.dart` 的启动提示。
-- 外壳：`lib/app/shell/app_shell.dart` 的 980 断点、280/112 侧栏、macOS immersive chrome、双击最大化；`windows/runner/main.cpp` 的 1510×870 / 最小 960×640。
