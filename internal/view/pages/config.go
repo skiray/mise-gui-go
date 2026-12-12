@@ -77,6 +77,9 @@ func configView(app *store.App) {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
 					ui.Text(func() string { return app.ConfigPath.Get() }).
 						Style(s.Of(mono, s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted), s.Grow(1)))
+					ui.Button(app.T("config.structured")).Style(actionButton).OnClick(func() {
+						app.OpenStructuredSettings()
+					})
 					ui.Button(app.T("config.save")).Style(actionButton).OnClick(func() {
 						if err := app.PreviewSave(); err != nil {
 							app.Error.Set(err.Error())

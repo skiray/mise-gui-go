@@ -144,6 +144,11 @@ func toolDetail(app *store.App) {
 					app.LoadPrunable()
 					app.PreparePrune()
 				})
+				if tool.InstalledCount() > 0 {
+					ui.Button(app.T("tools.uninstallTool")).Style(actionButton).OnClick(func() {
+						app.PrepareUninstallTool(tool.Name)
+					})
+				}
 			})
 
 			ui.Show(func() bool { return app.PruneList.Get() != "" }, func() {
@@ -256,7 +261,23 @@ func actionBar(app *store.App) {
 		).Children(func() {
 			ui.Text(label).Style(s.Of(detailH2, s.Grow(1)))
 			ui.Show(func() bool { return app.Command.Get() != "" }, func() {
-				ui.Text(func() string { return app.Command.Get() }).Style(s.Of(mono, s.TextColor(theme.Info)))
+				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space2), s.AlignSelf(s.Center)).Children(func() {
+					ui.Text(func() string { return app.Command.Get() }).
+						Style(s.Of(mono, s.TextColor(theme.Info), s.Grow(1)))
+					ui.Button(app.T("history.copyCommand")).Style(rowButton).OnClick(func() {
+						ui.Current().Clipboard().SetText(app.Command.Get())
+					})
+				})
+			})
+			ui.Dynamic(func() {
+				if after := app.StagedAfter.Get(); after != "" {
+					ui.Text(app.T("action.after")).Style(s.Of(s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted)))
+					ui.Text(after).Style(s.Of(mono, s.TextColor(theme.TextMuted)))
+				}
+				if impact := app.StagedImpact.Get(); impact != "" {
+					ui.Text(app.T("action.impact")).Style(s.Of(s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted)))
+					ui.Text(impact).Style(s.Of(mono, s.TextColor(theme.TextMuted)))
+				}
 			})
 			if uninstall {
 				ui.Text(app.T("tools.uninstallWarning")).
@@ -316,6 +337,16 @@ func installPanel(app *store.App, tool string) {
 		// Dynamic, not the panel body: the search box must filter as it is
 		// typed, and the body runs once.
 		ui.Dynamic(func() {
+			if strings.TrimSpace(app.Search.Get()) == "" {
+				suggested := mise.SuggestedVersions(app.Remote(), 5)
+				if len(suggested) > 0 {
+					ui.Text(app.T("tools.suggested")).Style(paneTitle)
+					for _, v := range suggested {
+						remoteLine(app, tool, v)
+					}
+					ui.Text(app.T("tools.allVersions")).Style(paneTitle)
+				}
+			}
 			versions := filteredRemote(app)
 			if len(versions) == 0 {
 				ui.Text(app.T("tools.noMatch")).Style(toolMeta)
@@ -428,6 +459,9 @@ func remoteLine(app *store.App, tool string, v mise.RemoteVersion) {
 			}
 			if v.IsPrerelease() {
 				ui.Text(app.T("tools.prerelease")).Style(badgeWarn)
+			}
+			if v.Rolling {
+				ui.Text(app.T("tools.rolling")).Style(badgeMuted)
 			}
 			ui.Box().Style(s.Grow(1))
 			if v.CreatedAt != "" {

@@ -11,15 +11,19 @@ import (
 
 func TestHistoryDetailDialogShowsCommandStatusAndOutput(t *testing.T) {
 	app := store.New()
+	exit := 1
 	entry := store.HistoryEntry{
-		At:      time.Date(2026, 12, 12, 19, 30, 0, 0, time.Local),
-		Kind:    "install",
-		Spec:    "node@22.24.0",
-		Command: "mise install node@22.24.0",
-		OK:      false,
-		Err:     "download failed",
-		Stdout:  "downloading node\ninstalling node",
-		Stderr:  "warning: mirror slow",
+		At:         time.Date(2026, 12, 12, 19, 30, 0, 0, time.Local),
+		Kind:       "install",
+		Spec:       "node@22.24.0",
+		Command:    "mise install node@22.24.0",
+		OK:         false,
+		Level:      "failure",
+		ExitCode:   &exit,
+		DurationMs: 420,
+		Err:        "download failed",
+		Stdout:     "downloading node\ninstalling node",
+		Stderr:     "warning: mirror slow",
 	}
 
 	tt := ui.NewTester(func() { HistoryDetailDialog(app) }, 900, 800)
@@ -33,6 +37,8 @@ func TestHistoryDetailDialogShowsCommandStatusAndOutput(t *testing.T) {
 		"安装 node@22.24.0",
 		"mise install node@22.24.0",
 		"download failed",
+		"exit 1",
+		"420 ms",
 		"downloading node",
 		"installing node",
 		"warning: mirror slow",

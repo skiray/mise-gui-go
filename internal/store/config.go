@@ -3,6 +3,7 @@ package store
 import (
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/egoist/mygo/ui/editor"
 
@@ -89,16 +90,24 @@ func (a *App) OpenConfig(path string) error {
 	buf := editor.NewBuffer(text)
 	buf.SetLanguage(editor.LanguageFor("mise.toml"))
 
+	var mod time.Time
+	if info, err := os.Stat(path); err == nil {
+		mod = info.ModTime()
+	}
 	a.mu.Lock()
 	a.editorState = &editor.State{Buffer: buf}
 	a.editorOriginal = text
 	a.editorPath = path
+	a.editorMod = mod
 	a.mu.Unlock()
 
 	a.ConfigPath.Set(path)
 	a.ConfigDiff.Set("")
 	a.ConfigPending.Set(false)
 	a.configRev.Set(a.configRev.Peek() + 1)
+	if path == GlobalConfigPath() {
+		a.loadStructured(text)
+	}
 	return nil
 }
 
@@ -169,14 +178,19 @@ func (a *App) ConfirmSave() error {
 	if st := a.Editor(); st != nil {
 		st.Buffer.MarkSaved()
 	}
+	var mod time.Time
+	if info, err := os.Stat(path); err == nil {
+		mod = info.ModTime()
+	}
 	a.mu.Lock()
 	a.editorOriginal = text
+	a.editorMod = mod
 	a.mu.Unlock()
 
 	a.ConfigPending.Set(false)
 	a.ConfigDiff.Set("")
 	a.Notice.Set(a.T("notice.saved", filepath.Base(path)))
-	a.record("config", path, "", "", nil, nil)
+	a.record("config", path, "", "", nil, nil, 0)
 	return nil
 }
 

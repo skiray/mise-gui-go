@@ -16,10 +16,10 @@
 |---|---|---|---|
 | 指标卡：当前系统 / 已装工具 / 项目覆盖 / mise 版本 | ✅ | ✅ | 本项目系统卡更细（OS 名、Build、架构、CPU、内存、磁盘、mise 占用） |
 | 卡片点击跳转 | ✅ | ✅ | |
-| **mise 本体检查更新 + 一键升级** | ✅ | ❌ | 参考会调 GitHub `releases/latest` 比对版本，再探测安装渠道：Homebrew `brew upgrade mise` / Scoop `scoop update mise` / winget `winget upgrade jdx.mise` / 兜底 `mise self-update --yes`，带流式日志。本项目只显示版本号 |
+| **mise 本体检查更新 + 一键升级** | ✅ | ◐ | 已做 GitHub `releases/latest` 检查 + `mise self-update --yes`；尚未探测 Homebrew / Scoop / winget 渠道 |
 | 最近活动「查看全部」 | ✅ 独立弹对话框 | ✅ 设置页历史列表，可逐条点开详情 | 本项目放在设置页，参考是弹窗；两边都有详情 |
 | 最近活动条数 | 3 | 5 | |
-| 自动刷新 | ✅ 5 秒轮询（页面可见且 App resumed） | ❌ | 只能手动点「刷新」或动作完成后重读 |
+| 自动刷新 | ✅ 5 秒轮询（页面可见且 App resumed） | ✅ 仪表盘 5 秒轮询；配置文件变更时自动重读 | 项目/配置页用 5 秒轮询，不是文件系统 watcher |
 
 ## 2. 工具页
 
@@ -29,15 +29,15 @@
 | 搜索 / 隐藏已装 | ❌ 没有 | ✅ | 本项目多出 |
 | 版本徽章：当前 / 已装 / 待装 / 来源 | ✅ | ✅ | 另有 backend 同名版本区分 |
 | 安装新版本（远端列表） | ✅ | ✅ | |
-| **远端版本按大版本线给「最新发行版」建议（≤5 条）** | ✅ | ❌ | 本项目只有最新 20 条 + 关键词搜索 |
+| **远端版本按大版本线给「最新发行版」建议（≤5 条）** | ✅ | ✅ 已加推荐版本 + rolling 过滤/徽章 | 搜索时隐藏推荐区 |
 | 设全局 / 设项目 | ✅（全局用 `use --global`，项目用当前目录的 `use`） | ✅（`use --global` / `use --path` + 目录选择器） | 参考没有项目目录选择器 |
 | 卸载单版本 | ✅ | ✅ | 另有「卸载并移除配置」 |
-| **卸载整个工具** | ✅ `use --global --remove` + `uninstall --all` | ❌ | 只能逐个版本卸载 |
+| **卸载整个工具** | ✅ `use --global --remove` + `uninstall --all` | ✅ 工具页新增“卸载整个工具” | 先 `uninstall --all`，再移除全局配置 |
 | 升级单工具 / 全部升级 | ◐ 只是 `install` + `use` 拼两条 | ✅ `upgrade --inactive --bump` | 本项目更正确 |
 | 清理未使用版本（prune） | ❌ | ✅ 先 `ls --prunable` 预览再删 | 本项目多出 |
-| 操作确认面板 | ✅ 命令 + 影响文件 + 影响范围 + 风险提示 + 复制命令 | ◐ 命令 + 真实 `--dry-run` 输出 + 卸载警告 | 缺「复制命令」「影响文件/范围」；但参考的 dry-run 是假的，本项目是真跑 |
+| 操作确认面板 | ✅ 命令 + 影响文件 + 影响范围 + 风险提示 + 复制命令 | ◐ 命令 + 真实 `--dry-run` + 复制 + 后续命令 + 影响文件 + 卸载警告 | 风险提示仍主要是卸载场景 |
 | 执行进度 | ✅ 逐命令、exit code、末 80 行 | ✅ 流式输出、可停止、可清空 | |
-| **失败后清理 mise 残留锁文件** | ✅ 扫描 `mise/lockfiles/`，删掉本次新增/报错里点名的锁文件 | ❌ | Windows 上 mise 卡死过之后会一直报锁，这个很有用 |
+| **失败后清理 mise 残留锁文件** | ✅ 扫描 `mise/lockfiles/`，删掉本次新增/报错里点名的锁文件 | ✅ 命令失败后清理新增/报错点名的锁文件 | |
 | 工具分类 / 描述（category、description） | ◐ 显示 category；description 在模型/服务里但页面未使用 | ❌ | |
 | 远端 channel 标记（rolling / 滚动版本） | ◐ 数据模型有 rolling/channel，UI 只用于过滤建议，未直接展示 | ◐ 有「含预发布」过滤和预发布徽章，未显示 rolling channel | |
 | 诊断命令 `mise current` / `which` / `env -J` / `settings ls --json-extended` | ✅ | ❌ | 参考用它们填配置页和排错预览 |
@@ -46,9 +46,9 @@
 
 | 能力 | 参考 | 本项目 | 说明 |
 |---|---|---|---|
-| 扫描根管理 | ✅ 增 / 删 / **启用·暂停** / 父子目录自动去重 / 危险目录二次确认 | ◐ 只能增删 | 见下两行 |
-| **危险目录风险确认** | ✅ Windows 磁盘根、UNC 根、`/`、macOS 卷根、Linux 挂载点弹确认（不检查家目录） | ❌ | 扫 `C:\` 会走几十万目录，属于安全问题 |
-| **扫描根启用/暂停 + 包含关系去重** | ✅ 持久化 `project_scan_directories.json` | ❌ 存进 settings.json，单层列表 | |
+| 扫描根管理 | ✅ 增 / 删 / **启用·暂停** / 父子目录自动去重 / 危险目录二次确认 | ✅ 增删、启用/暂停、父子去重 | |
+| **危险目录风险确认** | ✅ Windows 磁盘根、UNC 根、`/`、macOS 卷根、Linux 挂载点弹确认（不检查家目录） | ✅ 上述位置 + 家目录弹确认 | 本项目多检查家目录 |
+| **扫描根启用/暂停 + 包含关系去重** | ✅ 持久化 `project_scan_directories.json` | ✅ 设置里保存暂停列表；父子去重 | |
 | 扫描深度/数量上限 | ✅ 3 层、每根 240 目录 / 80 项目 | ✅ `project.DefaultLimits()` 为 6 层、全局 5000 项 | 参数口径不同 |
 | 识别 `.tool-versions`、`.node-version` 等 | ✅ `mise.toml` / `mise.local.toml` / `.mise.local.toml` / `.tool-versions` / idiomatic 文件 | ✅ 另支持 `.mise.toml`、`.rust-toolchain`、`mise/config.toml`、`.mise/config.toml` | 本项目扫描面更宽 |
 | 项目覆盖展示 | ✅ 5 列表格（项目/工具/项目版本/全局版本/扫描根） | ◐ 卡片 + 工具胶囊 | 缺「来自哪个扫描根」 |
@@ -56,7 +56,7 @@
 | 改项目里的版本 | ❌ 只读 | ✅ | 本项目多出 |
 | 单项目重试 / 搜索 | ❌ 只有整页「重新扫描」 | ✅ | 本项目多出 |
 | 打开目录 | ❌ | ✅ `ShowItemInFolder` | 本项目多出 |
-| 文件监听自动刷新 | ✅ 监听全局 config + 所有项目配置，320ms 防抖 | ❌ | |
+| 文件监听自动刷新 | ✅ 监听全局 config + 所有项目配置，320ms 防抖 | ◐ 5 秒轮询检测配置变化后重读 | |
 
 ## 4. 配置页
 
@@ -67,13 +67,13 @@
 | 全局 / 项目文件切换 | ✅ 下拉选项目 | ✅ 左侧文件列表 | |
 | 全文编辑 | ✅ 但只是 TextField 整段文本 | ✅ 带 TOML 语法高亮 | 本项目更好 |
 | 保存前 diff | ✅ 两步：预览变更 → 保存 | ✅ diff 着色 + 确认条 | |
-| **运行时设置面板** | ✅ `http_timeout` / `fetch_remote_versions_timeout` / `http_retries` / `offline` / `terminal_progress` 五个专用控件（bool 用三态下拉，其余校验后写回） | ❌ | 要手写 `[settings]` |
-| **网络代理面板** | ✅ `http_proxy` / `https_proxy` / `all_proxy` / `no_proxy`，每项**同时写大小写两个变量** | ❌ | |
-| **Java 别名映射** | ✅ `[tool_alias.java.versions]` 开关 + 一行一映射 + 重置默认 | ❌ | |
+| **运行时设置面板** | ✅ `http_timeout` / `fetch_remote_versions_timeout` / `http_retries` / `offline` / `terminal_progress` 五个专用控件（bool 用三态下拉，其余校验后写回） | ✅ 结构化设置对话框 | 写回原有 diff/确认流程 |
+| **网络代理面板** | ✅ `http_proxy` / `https_proxy` / `all_proxy` / `no_proxy`，每项**同时写大小写两个变量** | ✅ 四组代理，大小写双写 | |
+| **Java 别名映射** | ✅ `[tool_alias.java.versions]` 开关 + 一行一映射 + 重置默认 | ✅ 开关 + 多行映射 + 默认值 | |
 | 分段「原始配置」折叠查看 | ✅ | ◐ 编辑器里就是原文 | |
-| **输入校验** | ✅ 整数 ≥0、字符串不含空白、代理必须是 `scheme://…`、别名启用时至少 1 条 | ❌ | |
+| **输入校验** | ✅ 整数 ≥0、字符串不含空白、代理必须是 `scheme://…`、别名启用时至少 1 条 | ✅ 已实现同等校验 | |
 | 未知键原样保留 | ✅ 只替换目标行 | ✅ 全文编辑天然保留 | |
-| 文件监听自动刷新 | ✅ 父目录监听 + 320ms 防抖 + 父目录不存在时回溯 | ❌ | |
+| 文件监听自动刷新 | ✅ 父目录监听 + 320ms 防抖 + 父目录不存在时回溯 | ◐ 5 秒轮询检测变化后重读 | |
 
 > 参考配置页**一个 mise 命令都不调**，纯 `File.writeAsString`；本项目同样不写 `mise config set`，这点一致。
 
@@ -95,8 +95,8 @@
 | 能力 | 参考 | 本项目 | 说明 |
 |---|---|---|---|
 | 存储 | `gui_history.json`，上限 40 | `history.json`，上限 200 | |
-| 字段 | command / timestamp / detail / **level** / **status(success·failure·canceled)** / **exitCode** / **durationMs** / **stdout** / **stderr** / 两行摘要 | kind / spec / dir / command / ok / canceled / err / stdout / stderr / 时刻 | ◐ 缺 exitCode / durationMs / level / 摘要；本项目用 label + Err 代替 detail |
-| 详情对话框 | ✅ 命令可复制 + stdout/stderr 双面板 + 时间·exit·耗时 | ✅ 命令可复制 + stdout/stderr + 时间/状态/错误 | 缺 exitCode / durationMs |
+| 字段 | command / timestamp / detail / **level** / **status(success·failure·canceled)** / **exitCode** / **durationMs** / **stdout** / **stderr** / 两行摘要 | kind / spec / dir / command / ok / canceled / level / exitCode / durationMs / err / stdout / stderr / 摘要 / 时刻 | 本项目用 label + Err 代替 detail；其余已补齐 |
+| 详情对话框 | ✅ 命令可复制 + stdout/stderr 双面板 + 时间·exit·耗时 | ✅ 命令可复制 + stdout/stderr + 时间/状态/错误/exit/duration | |
 | 「查看全部」列表 | ✅ 对话框 | ✅ 设置页历史列表（上限 200） | |
 | 清空 / 筛选 / 导出 | ❌ 都没有 | ◐ 有清空 | 本项目多出（清空） |
 
@@ -104,9 +104,9 @@
 
 | 能力 | 参考 | 本项目 |
 |---|---|---|
-| 检查新版本 | ✅ GitHub `tags?per_page=1` + 语义比较 + 取 release body | ❌ |
-| 提示方式 | ✅ 启动后弹一次对话框，「稍后再说」/「前往 GitHub 下载」 | ❌ |
-| 自动下载安装 | ❌ 都没有（点开浏览器） | ❌ |
+| 检查新版本 | ✅ GitHub `tags?per_page=1` + 语义比较 + 取 release body | ◐ 仪表盘接入 MyGo Updater；发布版需配置 `updates` |
+| 提示方式 | ✅ 启动后弹一次对话框，「稍后再说」/「前往 GitHub 下载」 | ◐ 仪表盘卡片，不自动弹窗 |
+| 自动下载安装 | ❌ 都没有（点开浏览器） | ◐ MyGo Updater 支持签名更新；当前发布配置未启用 |
 
 ---
 
@@ -116,27 +116,27 @@
 
 > 2026-12-12 修复轮已完成：历史详情/取消状态、mise trust 项目入口、项目页 200 条历史列表、mise/config.toml 扫描。下面只列仍未做的事项。
 
-### P0 — 直接影响可用性，建议下一轮做
+### P0 — 已完成（2026-12-12）
 
-| # | 事项 | 工作量 |
+| # | 事项 | 状态 |
 |---|---|---|
-| 1 | mise 本体检查更新 + 渠道探测一键升级（scoop/winget/brew/self-update） | 1.5 d |
-| 2 | 历史记录补 exitCode / durationMs / level / 摘要字段（详情对话框、stdout/stderr、取消状态已完成） | 0.3 d |
-| 3 | 自动刷新：全局/项目配置监听 + 仪表盘可见时轮询 | 1.5 d |
-| 4 | 配置页结构化面板（`[settings]` 五项、代理四组双向变量、Java 别名）+ 输入校验 | 2.5 d |
+| 1 | mise 本体检查更新 + 一键升级 | ✅ GitHub 检查 + `mise self-update --yes`；渠道探测仍可加强 |
+| 2 | 历史 exitCode / durationMs / level / 摘要字段 | ✅ 已保存；详情显示 exitCode / durationMs |
+| 3 | 自动刷新：仪表盘轮询 + 项目/配置变化重读 | ✅ 5 秒轮询；配置文件变化后重读 |
+| 4 | 配置页结构化面板 + 输入校验 | ✅ 运行时设置、代理、Java 别名、校验 |
 
-### P1 — 明显缺口，价值明确
+### P1 — 已完成（2026-12-12）
 
-| # | 事项 | 工作量 |
+| # | 事项 | 状态 |
 |---|---|---|
-| 5 | 卸载整个工具（`use --global --remove` + `uninstall --all`） | 0.5 d |
-| 6 | 远端版本「各版本线最新发行版」建议 + channel 标记 | 0.5 d |
-| 7 | 确认面板补齐：复制命令、影响文件、影响范围 | 0.5 d |
-| 8 | 项目页扫描根启用/暂停、父子去重、危险目录确认 | 1 d |
-| 9 | 失败后清理 mise 残留锁文件 | 0.5 d |
-| 10 | 应用自身更新提示（跳 GitHub Releases） | 0.5 d |
+| 5 | 卸载整个工具 | ✅ 工具页按钮 |
+| 6 | 远端各版本线最新建议 + rolling 标记 | ✅ 推荐版本 + rolling 徽章 |
+| 7 | 确认面板补齐复制/影响文件/后续命令 | ✅ 风险提示仍以卸载场景为主 |
+| 8 | 项目扫描根启用/暂停、父子去重、危险目录确认 | ✅ |
+| 9 | 失败后清理 mise 残留锁文件 | ✅ |
+| 10 | 应用自身更新 | ◐ 已接 MyGo Updater；发布版需在 `mygo.json` 配置 `updates` 和签名 |
 
-### P2 — 打磨
+### P2 — 仍待打磨
 
 | # | 事项 | 工作量 |
 |---|---|---|
@@ -165,7 +165,7 @@
 
 | 类别 | 已完成 | 对应位置 |
 |---|---|---|
-| 历史记录 | 新增命令、取消状态、stdout/stderr 字段；总览最近活动、设置页历史列表都可点开详情对话框 | §1、§6 |
+| 历史记录 | 新增命令、取消状态、exitCode、durationMs、level、stdout/stderr 及摘要；总览最近活动、设置页历史列表都可点开详情对话框 | §1、§6 |
 | 历史视图 | 设置页列出上限 200 条记录；详情显示命令、成功/失败/取消、时间、错误、stdout/stderr，并支持复制命令 | §6 |
 | 语言持久化 | 修复重启后语言被主题加载写回中文的问题；英文设置在第二次重启后仍保留 | §5 |
 | Windows 单实例 | 命名互斥体之外增加命名事件；第二次启动会恢复、显示并聚焦已有窗口 | §5 |
@@ -178,6 +178,14 @@
 | 工具页 | 增加“含预发布”过滤和“升级到大版本”（`--bump`）入口 | §2 |
 | 读取目录 | mise 默认在用户主目录运行，避免从项目目录启动时把项目版本混入全局总览 | §1、§3 |
 | 写盘可靠性 | 设置、历史、mise.toml 改为临时文件 + 替换，降低崩溃时截断文件的概率 | 工程改进 |
+| mise 本体更新 | 仪表盘新增 GitHub 更新检查 + `mise self-update --yes` 一键升级 | §1 |
+| 自动刷新 | 仪表盘 5 秒轮询；项目/配置页检测到文件变化后重读 | §1、§3、§4 |
+| 结构化配置 | 新增运行时设置、代理、Java 别名面板及输入校验；结果进入原有 diff/确认流程 | §4 |
+| 卸载整个工具 | 工具页新增“卸载整个工具”（`uninstall --all` + 移除全局配置） | §2 |
+| 远端建议 | 安装面板新增按大版本线推荐（≤5 条）和 rolling 徽章 | §2 |
+| 锁文件清理 | 命令失败后清理 mise 新增/报错的 lockfile | §2 |
+| 扫描根管理 | 启用/暂停、父子去重、危险目录确认 | §3 |
+| 应用更新 | 接入 MyGo Updater；发布版需配置 `mygo.json` 的 updates 与签名 | §7 |
 | 测试 / CI | 补充历史详情、配置创建、新布局扫描、异步请求、单实例聚焦等回归测试；新增 Windows CI 和 `LICENSE` | 工程改进 |
 
 > 仍未完成的功能差距见上面的 P0/P1/P2 表，主要是 mise 本体升级、自动刷新、结构化配置面板、扫描根启用/暂停、确认面板补齐和参考项目的滚动 channel/exitCode/durationMs 等。

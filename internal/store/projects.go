@@ -70,6 +70,7 @@ func (a *App) Projects() []ProjectCoverage {
 func (a *App) WithProjects(covered []ProjectCoverage) {
 	a.mu.Lock()
 	a.projects = covered
+	a.refreshProjectSignatureLocked(covered)
 	a.mu.Unlock()
 	a.projectsRev.Set(a.projectsRev.Peek() + 1)
 	a.Loaded.Set(true)
@@ -109,6 +110,7 @@ func (a *App) RescanProject(dir string) {
 					break
 				}
 			}
+			a.refreshProjectSignatureLocked(a.projects)
 			a.mu.Unlock()
 			a.projectsRev.Set(a.projectsRev.Peek() + 1)
 		})
@@ -123,6 +125,7 @@ func (a *App) PrepareTrust(dir, configPath string) {
 		configPath = dir
 	}
 	a.PrepareThen(a.T("notice.trust", configPath), a.T("notice.trusted", configPath), nil, "trust", "-y", configPath)
+	a.StagedImpact.Set(configPath)
 	a.mu.Lock()
 	if a.pendingAction != nil {
 		a.pendingAction.rescan = dir
@@ -170,7 +173,7 @@ func (a *App) ScanProjects() {
 		c.Post(func() { a.Error.Set(a.T("notice.notFound")) })
 		return
 	}
-	roots := a.ScanDirs()
+	roots := a.EnabledScanDirs()
 	if len(roots) == 0 {
 		c.Post(func() { a.Notice.Set(a.T("notice.addScanDirFirst")) })
 		return
@@ -216,6 +219,7 @@ func (a *App) ScanProjects() {
 		c.Post(func() {
 			a.mu.Lock()
 			a.projects = coverage
+			a.refreshProjectSignatureLocked(coverage)
 			a.mu.Unlock()
 			a.projectsRev.Set(a.projectsRev.Peek() + 1)
 			a.Scanning.Set(false)

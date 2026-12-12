@@ -12,6 +12,9 @@ import (
 type Settings struct {
 	// ScanDirs are the roots the projects page searches.
 	ScanDirs []string `json:"scanDirs"`
+	// DisabledScanDirs are roots the user paused; they stay in the list but
+	// are skipped by a scan.
+	DisabledScanDirs []string `json:"disabledScanDirs,omitempty"`
 	// Theme is the chosen appearance.
 	Theme string `json:"theme"`
 	// Lang is the chosen UI language.
@@ -74,6 +77,7 @@ func (a *App) LoadSettings() {
 	}
 	a.mu.Lock()
 	a.scanDirs = append([]string(nil), s.ScanDirs...)
+	a.disabledScanDirs = append([]string(nil), s.DisabledScanDirs...)
 	a.miseOverride = s.MisePath
 	a.mu.Unlock()
 	a.scanDirsRev.Set(a.scanDirsRev.Peek() + 1)
@@ -101,7 +105,13 @@ func (a *App) SaveSettings() error {
 	a.mu.Lock()
 	override := a.miseOverride
 	a.mu.Unlock()
-	s := Settings{ScanDirs: a.ScanDirs(), Theme: a.Theme.Peek(), Lang: a.Lang.Peek(), MisePath: override}
+	s := Settings{
+		ScanDirs:         a.ScanDirs(),
+		DisabledScanDirs: a.disabledDirs(),
+		Theme:            a.Theme.Peek(),
+		Lang:             a.Lang.Peek(),
+		MisePath:         override,
+	}
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
@@ -119,35 +129,27 @@ func (a *App) ScanDirs() []string {
 	return append([]string(nil), a.scanDirs...)
 }
 
-// AddScanDir adds a root and saves the settings.
-func (a *App) AddScanDir(dir string) {
-	if dir == "" {
-		return
-	}
+// EnabledScanDirs returns the roots a scan should walk.
+func (a *App) EnabledScanDirs() []string {
+	_ = a.scanDirsRev.Get()
 	a.mu.Lock()
+	defer a.mu.Unlock()
+	disabled := make(map[string]bool, len(a.disabledScanDirs))
+	for _, d := range a.disabledScanDirs {
+		disabled[d] = true
+	}
+	out := make([]string, 0, len(a.scanDirs))
 	for _, d := range a.scanDirs {
-		if d == dir {
-			a.mu.Unlock()
-			return
+		if !disabled[d] {
+			out = append(out, d)
 		}
 	}
-	a.scanDirs = append(a.scanDirs, dir)
-	a.mu.Unlock()
-	a.scanDirsRev.Set(a.scanDirsRev.Peek() + 1)
-	_ = a.SaveSettings()
+	return out
 }
 
-// RemoveScanDir drops a root and saves the settings.
-func (a *App) RemoveScanDir(dir string) {
+// disabledDirs returns a copy of the paused roots.
+func (a *App) disabledDirs() []string {
 	a.mu.Lock()
-	kept := a.scanDirs[:0]
-	for _, d := range a.scanDirs {
-		if d != dir {
-			kept = append(kept, d)
-		}
-	}
-	a.scanDirs = kept
-	a.mu.Unlock()
-	a.scanDirsRev.Set(a.scanDirsRev.Peek() + 1)
-	_ = a.SaveSettings()
+	defer a.mu.Unlock()
+	return append([]string(nil), a.disabledScanDirs...)
 }

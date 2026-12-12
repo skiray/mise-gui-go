@@ -127,6 +127,8 @@ func View(app *store.App) {
 	// The history dialog is mounted once over the whole frame; DialogFor
 	// follows app.HistoryDetail itself.
 	pages.HistoryDetailDialog(app)
+	pages.ScanDirRiskDialog(app)
+	pages.StructuredConfigDialog(app)
 }
 
 func view(app *store.App) {

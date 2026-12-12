@@ -108,8 +108,79 @@ func dashboardView(app *store.App) {
 			metricCardAt(app, "monitor", app.T("dash.miseVersion"),
 				miseVersion, miscDetailText(app, miseDetail), metricValue, nil)
 		})
+		ui.Dynamic(func() {
+			miseBusy := app.MiseUpdateBusy.Get()
+			miseAvailable := app.MiseUpdateAvailable.Get()
+			miseLatest := app.MiseLatest.Get()
+			miseUpdateCard(app, miseBusy, miseAvailable, miseLatest)
+			if app.AppUpdatesEnabled() {
+				appBusy := app.AppUpdateBusy.Get()
+				appAvailable := app.AppUpdateAvailable.Get()
+				appChecked := app.AppUpdateChecked.Get()
+				appVersion := app.AppUpdateVersion.Get()
+				appErr := app.AppUpdateError.Get()
+				appUpdateCard(app, appBusy, appAvailable, appChecked, appVersion, appErr)
+			}
+		})
 		nextStep(app, toolCount, len(projects))
 		recentActivities(app)
+	})
+}
+
+// miseUpdateCard checks the GitHub release and offers the one-click self
+// update. The check is manual so opening the dashboard never waits on network.
+func miseUpdateCard(app *store.App, busy, available bool, latest string) {
+	ui.Column().Style(
+		s.Width(s.Fill), s.Padding(theme.Space4), s.Gap(theme.Space2),
+		s.Radius(theme.RadiusPanel), s.Background(theme.Panel),
+		s.BorderWidth(1), s.BorderColor(theme.Border),
+	).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space2), s.AlignSelf(s.Center)).Children(func() {
+			ui.Text(app.T("dash.miseUpdate")).Style(s.Of(sectionTitle, s.Grow(1)))
+			switch {
+			case busy:
+				ui.Text(app.T("dash.miseUpdateBusy")).Style(metricNote)
+			case available:
+				ui.Button(app.T("dash.miseUpdateUpgrade")).Style(rowButton).OnClick(func() { app.PrepareMiseUpdate() })
+			case latest != "":
+				ui.Text(app.T("dash.miseUpdateLatest", latest)).Style(metricNote)
+			default:
+				ui.Button(app.T("dash.miseUpdateCheck")).Style(rowButton).OnClick(func() { app.CheckMiseUpdate() })
+			}
+		})
+		if available {
+			ui.Text(app.T("dash.miseUpdateReady", latest)).
+				Style(s.Of(s.FontSize(theme.SizeCaption), s.TextColor(theme.Accent)))
+		}
+	})
+}
+
+func appUpdateCard(app *store.App, busy, available, checked bool, version, errText string) {
+	ui.Column().Style(
+		s.Width(s.Fill), s.Padding(theme.Space4), s.Gap(theme.Space2),
+		s.Radius(theme.RadiusPanel), s.Background(theme.Panel),
+		s.BorderWidth(1), s.BorderColor(theme.Border),
+	).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space2), s.AlignSelf(s.Center)).Children(func() {
+			ui.Text(app.T("dash.appUpdate")).Style(s.Of(sectionTitle, s.Grow(1)))
+			switch {
+			case busy:
+				ui.Text(app.T("dash.appUpdateBusy")).Style(metricNote)
+			case available:
+				ui.Button(app.T("dash.appUpdateInstall")).Style(rowButton).OnClick(func() { app.InstallAppUpdate() })
+			case checked:
+				ui.Text(app.T("dash.appUpdateLatest")).Style(metricNote)
+			default:
+				ui.Button(app.T("dash.appUpdateCheck")).Style(rowButton).OnClick(func() { app.CheckAppUpdate() })
+			}
+		})
+		if available {
+			ui.Text(app.T("dash.appUpdateReady", version)).
+				Style(s.Of(s.FontSize(theme.SizeCaption), s.TextColor(theme.Accent)))
+		}
+		if errText != "" {
+			ui.Text(errText).Style(s.Of(s.FontSize(theme.SizeCaption), s.TextColor(theme.Danger), s.MaxLines(2)))
+		}
 	})
 }
 

@@ -17,16 +17,21 @@ const historyLimit = 200
 // HistoryEntry is one finished write, as the dashboard lists it and the
 // detail dialog shows it.
 type HistoryEntry struct {
-	At       time.Time `json:"at"`
-	Kind     string    `json:"kind"`          // install, use, uninstall, unuse, upgrade, prune, trust, config
-	Spec     string    `json:"spec"`          // tool@version, a path for config/trust, or empty for "all"
-	Dir      string    `json:"dir,omitempty"` // the project, for `use --path`
-	Command  string    `json:"command,omitempty"`
-	OK       bool      `json:"ok"`
-	Canceled bool      `json:"canceled,omitempty"`
-	Err      string    `json:"err,omitempty"`
-	Stdout   string    `json:"stdout,omitempty"`
-	Stderr   string    `json:"stderr,omitempty"`
+	At            time.Time `json:"at"`
+	Kind          string    `json:"kind"`          // install, use, uninstall, unuse, upgrade, prune, trust, config
+	Spec          string    `json:"spec"`          // tool@version, a path for config/trust, or empty for "all"
+	Dir           string    `json:"dir,omitempty"` // the project, for `use --path`
+	Command       string    `json:"command,omitempty"`
+	OK            bool      `json:"ok"`
+	Canceled      bool      `json:"canceled,omitempty"`
+	Level         string    `json:"level,omitempty"` // success, failure, canceled
+	ExitCode      *int      `json:"exitCode,omitempty"`
+	DurationMs    int64     `json:"durationMs,omitempty"`
+	Err           string    `json:"err,omitempty"`
+	Stdout        string    `json:"stdout,omitempty"`
+	Stderr        string    `json:"stderr,omitempty"`
+	StdoutSnippet string    `json:"stdoutSnippet,omitempty"`
+	StderrSnippet string    `json:"stderrSnippet,omitempty"`
 }
 
 // HistoryPath is where finished writes are kept.
@@ -91,22 +96,32 @@ func (a *App) LoadHistory() {
 }
 
 // record appends one finished write and saves the file. Main thread only.
-func (a *App) record(kind, spec, dir, command string, res *mise.Result, runErr error) {
+func (a *App) record(kind, spec, dir, command string, res *mise.Result, runErr error, duration time.Duration) {
 	entry := HistoryEntry{
-		At:      time.Now(),
-		Kind:    kind,
-		Spec:    spec,
-		Dir:     dir,
-		Command: command,
-		OK:      runErr == nil,
+		At:         time.Now(),
+		Kind:       kind,
+		Spec:       spec,
+		Dir:        dir,
+		Command:    command,
+		OK:         runErr == nil,
+		Level:      "success",
+		DurationMs: duration.Milliseconds(),
 	}
 	if runErr != nil {
 		entry.Err = errText(runErr)
+		entry.Level = "failure"
 	}
 	if res != nil {
 		entry.Canceled = res.Canceled
 		entry.Stdout = res.StdoutText()
 		entry.Stderr = res.StderrText()
+		entry.StdoutSnippet = snippet(entry.Stdout)
+		entry.StderrSnippet = snippet(entry.Stderr)
+		code := res.ExitCode
+		entry.ExitCode = &code
+		if entry.Canceled {
+			entry.Level = "canceled"
+		}
 	}
 
 	a.mu.Lock()
@@ -146,6 +161,22 @@ func (a *App) ClearHistory() {
 	a.mu.Unlock()
 	a.historyRev.Set(a.historyRev.Peek() + 1)
 	_ = a.saveHistory()
+}
+
+// snippet keeps the first three non-empty lines for a one-glance preview.
+func snippet(text string) string {
+	lines := strings.Split(strings.TrimSpace(text), "\n")
+	out := make([]string, 0, 3)
+	for _, line := range lines {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		out = append(out, line)
+		if len(out) == 3 {
+			break
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 // actionKind names a staged command's kind and subject for the history.

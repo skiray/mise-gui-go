@@ -64,8 +64,16 @@ func projectsView(app *store.App) {
 				ui.Row().Style(chipRow).Children(func() {
 					for _, dir := range dirs {
 						remove := dir
+						enabled := app.ScanDirEnabled(dir)
 						ui.Row().Style(s.Gap(theme.Space1), s.AlignSelf(s.Center)).Children(func() {
 							ui.Text(dir).Style(dirChip)
+							label := app.T("projects.pause")
+							if !enabled {
+								label = app.T("projects.enable")
+							}
+							ui.Button(label).Style(rowButton).OnClick(func() {
+								app.SetScanDirEnabled(remove, !enabled)
+							})
 							ui.Button("×").Style(rowButton).OnClick(func() { app.RemoveScanDir(remove) })
 						})
 					}
@@ -241,6 +249,23 @@ func looksUntrusted(msg string) bool {
 	return strings.Contains(strings.ToLower(msg), "trust")
 }
 
+// ScanDirRiskDialog asks before walking a drive root or another huge tree.
+func ScanDirRiskDialog(app *store.App) {
+	ui.DialogFor(app.PendingScanDir, func(path string, panel ui.Element) {
+		if path == "" {
+			return
+		}
+		panel.Style(s.Width(560), s.Gap(theme.Space3))
+		ui.Text(app.T("scan.riskTitle")).Style(sectionHi)
+		ui.Text(path).Style(s.Of(mono, s.TextColor(theme.Warning)))
+		ui.Text(app.T("scan.riskMessage")).Style(body)
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.Justify(s.End)).Children(func() {
+			ui.Button(app.T("tools.cancel")).Style(actionButton).OnClick(func() { app.CancelPendingScanDir() })
+			ui.Button(app.T("scan.addAnyway")).Style(actionButton).OnClick(func() { app.ConfirmPendingScanDir() })
+		})
+	})
+}
+
 // addScanDir asks for a folder and adds it to the scan roots.
 func addScanDir(app *store.App) {
 	c := ui.Current()
@@ -253,6 +278,6 @@ func addScanDir(app *store.App) {
 			return
 		}
 		dir := dirs[0]
-		c.Post(func() { app.AddScanDir(dir) })
+		c.Post(func() { app.AskAddScanDir(dir) })
 	}()
 }

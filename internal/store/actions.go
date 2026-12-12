@@ -157,6 +157,11 @@ func (a *App) prepare(label, notice string, after []string, args ...string) {
 	if len(args) > 0 {
 		a.StagedKind.Set(args[0])
 	}
+	a.StagedAfter.Set("")
+	if len(after) > 0 {
+		a.StagedAfter.Set(mise.CommandText(after...))
+	}
+	a.StagedImpact.Set("")
 
 	a.ActionLabel.Set(label)
 	a.Command.Set(mise.CommandText(args...))
@@ -217,6 +222,8 @@ func (a *App) ClearAction() {
 	a.StagedVersion.Set("")
 	a.StagedRequest.Set("")
 	a.StagedConfigPath.Set("")
+	a.StagedAfter.Set("")
+	a.StagedImpact.Set("")
 	a.StagedKind.Set("")
 	// Picking a version also selects it in the install panel; clearing the
 	// action must clear the selection too, or the panel's Run button would
@@ -263,6 +270,8 @@ func (a *App) RunPrepared() {
 			a.setCmdCancel(nil)
 			cancel()
 		}()
+		start := time.Now()
+		lockBefore := mise.SnapshotLockfiles()
 		res, runErr := runner.Run(ctx, stream, p.args...)
 		command := mise.CommandText(p.args...)
 		if runErr == nil && len(p.after) > 0 {
@@ -279,14 +288,28 @@ func (a *App) RunPrepared() {
 			}
 		}
 		kind, spec := actionKind(p.args)
+		duration := time.Since(start)
+		cleaned := 0
+		if runErr != nil && res != nil {
+			cleaned = len(mise.CleanupLockfiles(lockBefore, res.StdoutText()+res.StderrText()))
+		}
 		c.Post(func() {
 			a.Busy.Set("")
-			a.record(kind, spec, p.dir, command, res, runErr)
+			a.record(kind, spec, p.dir, command, res, runErr, duration)
 			if runErr != nil {
-				a.Error.Set(errText(runErr))
+				msg := errText(runErr)
+				if cleaned > 0 {
+					msg += "\n" + a.T("notice.lockCleaned", cleaned)
+				}
+				a.Error.Set(msg)
 				return
 			}
 			a.Notice.Set(p.notice)
+			if kind == "self-update" {
+				a.MiseUpdateChecked.Set(false)
+				a.MiseLatest.Set("")
+				a.MiseUpdateAvailable.Set(false)
+			}
 			a.ClearAction()
 			if p.rescan != "" {
 				a.RescanProject(p.rescan)
@@ -377,6 +400,7 @@ func (a *App) PrepareUseGlobal(tool, version string) {
 	a.StagedTool.Set(tool)
 	a.StagedVersion.Set(version)
 	a.PrepareThen(a.T("notice.setGlobal", spec), a.T("notice.globalSet", spec), nil, "use", "--global", spec)
+	a.StagedImpact.Set(GlobalConfigPath())
 }
 
 // PrepareUseProject stages pointing one project's config at tool@version.
@@ -386,6 +410,7 @@ func (a *App) PrepareUseProject(projectDir, tool, version string) {
 	a.StagedVersion.Set(version)
 	a.PrepareThen(a.T("notice.setProject", spec, projectDir),
 		a.T("notice.projectSet", projectDir, spec), nil, "use", "--path", projectDir, spec)
+	a.StagedImpact.Set(projectDir)
 	a.mu.Lock()
 	if a.pendingAction != nil {
 		a.pendingAction.dir = projectDir
@@ -418,6 +443,11 @@ func (a *App) PrepareUninstall(tool, version, requested, source string, alsoUnus
 		notice = a.T("notice.uninstalledCfg", spec)
 	}
 	a.PrepareThen(label, notice, after, args...)
+	if source != "" {
+		a.StagedImpact.Set(source)
+	} else {
+		a.StagedImpact.Set(GlobalConfigPath())
+	}
 }
 
 // unuseArgs edits the config file the request came from, matching the version
@@ -431,6 +461,23 @@ func unuseArgs(tool, requested, source string) []string {
 		args = append(args, "--global")
 	}
 	return append(args, tool+"@"+requested)
+}
+
+// PrepareUninstallTool stages removing every installed version of one tool,
+// then removing its global config request. The version-by-version path stays
+// for users who want to keep one version.
+func (a *App) PrepareUninstallTool(tool string) {
+	a.StagedTool.Set(tool)
+	a.StagedVersion.Set("")
+	a.StagedRequest.Set("")
+	a.StagedConfigPath.Set(GlobalConfigPath())
+	a.PrepareThen(
+		a.T("notice.uninstallTool", tool),
+		a.T("notice.uninstalledTool", tool),
+		[]string{"use", "--global", "--remove", tool},
+		"uninstall", "--all", "-y", tool,
+	)
+	a.StagedImpact.Set(GlobalConfigPath())
 }
 
 // PrepareUpgrade stages upgrading one tool, or everything when tool is empty.

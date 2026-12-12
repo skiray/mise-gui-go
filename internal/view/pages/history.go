@@ -42,6 +42,12 @@ func HistoryDetailDialog(app *store.App) {
 			}
 			ui.Box().Style(d)
 			ui.Text(status + " · " + e.At.Format("2006-01-02 15:04:05")).Style(metricNote)
+			if e.ExitCode != nil {
+				ui.Text(app.T("history.exit", *e.ExitCode)).Style(metricNote)
+			}
+			if e.DurationMs > 0 {
+				ui.Text(app.T("history.duration", e.DurationMs)).Style(metricNote)
+			}
 		})
 		ui.Text(app.HistoryLabel(*e)).Style(historyDetailValue)
 		if e.Dir != "" {

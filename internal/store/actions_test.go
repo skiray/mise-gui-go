@@ -239,8 +239,20 @@ func TestRunInstallStreamsAndReloads(t *testing.T) {
 	if !strings.Contains(entries[0].Stdout, "would be installed") {
 		t.Errorf("history stdout = %q", entries[0].Stdout)
 	}
-	if entries[0].OK == false {
+	if !entries[0].OK {
 		t.Error("history marked a successful install as failed")
+	}
+	if entries[0].Level != "success" {
+		t.Errorf("history level = %q", entries[0].Level)
+	}
+	if entries[0].ExitCode == nil || *entries[0].ExitCode != 0 {
+		t.Errorf("history exit code = %v", entries[0].ExitCode)
+	}
+	if entries[0].DurationMs < 0 {
+		t.Errorf("history duration = %d", entries[0].DurationMs)
+	}
+	if entries[0].StdoutSnippet == "" {
+		t.Error("history stdout snippet is empty")
 	}
 }
 
@@ -343,6 +355,65 @@ func TestHistoryLabelsCoverUpgradeAndPrune(t *testing.T) {
 	}
 	if got := app.HistoryLabel(HistoryEntry{Kind: "prune"}); !strings.Contains(got, "清理") {
 		t.Errorf("prune label = %q", got)
+	}
+}
+
+func TestPrepareMiseUpdateStagesSelfUpdate(t *testing.T) {
+	app := New()
+	app.SetRunner(&fakeRunner{})
+	tt := ui.NewTester(func() {
+		ui.Button("stage").OnClick(func() { app.PrepareMiseUpdate() })
+	}, 400, 300)
+	if err := tt.Click("stage"); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.Command.Peek(); got != "mise self-update --yes" {
+		t.Errorf("command = %q", got)
+	}
+}
+
+func TestPrepareUninstallToolStagesAllAndConfigRemoval(t *testing.T) {
+	app := New()
+	fake := &fakeRunner{}
+	app.SetRunner(fake)
+	tt := ui.NewTester(func() {
+		ui.Button("stage").OnClick(func() { app.PrepareUninstallTool("node") })
+		ui.Button("run").OnClick(func() { app.RunPrepared() })
+	}, 400, 300)
+	if err := tt.Click("stage"); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.Command.Peek(); got != "mise uninstall --all -y node" {
+		t.Errorf("command = %q", got)
+	}
+	if after := app.StagedAfter.Peek(); after != "mise use --global --remove node" {
+		t.Errorf("after = %q", after)
+	}
+	if err := tt.Click("run"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, tt, func() bool { return app.Busy.Peek() == "" && fake.calls != nil })
+	if !sawCall(fake.calls, []string{"uninstall", "--all", "-y", "node"}) {
+		t.Errorf("calls = %v", fake.calls)
+	}
+	if !sawCall(fake.calls, []string{"use", "--global", "--remove", "node"}) {
+		t.Errorf("calls = %v", fake.calls)
+	}
+}
+
+func TestAppUpdateDisabledIsReported(t *testing.T) {
+	app := New()
+	if app.AppUpdatesEnabled() {
+		t.Skip("test build has updates enabled")
+	}
+	tt := ui.NewTester(func() {
+		ui.Button("check").OnClick(func() { app.CheckAppUpdate() })
+	}, 400, 300)
+	if err := tt.Click("check"); err != nil {
+		t.Fatal(err)
+	}
+	if app.AppUpdateError.Peek() == "" {
+		t.Fatal("disabled updater did not report an error")
 	}
 }
 

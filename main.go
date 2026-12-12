@@ -70,6 +70,16 @@ func main() {
 			win.Show()
 			win.Focus()
 		})
+		app.StartAutoRefresh(func() {
+			if win == nil || win.IsDestroyed() {
+				return
+			}
+			win.Update(func() {
+				if win.IsVisible() {
+					app.AutoRefresh()
+				}
+			})
+		})
 	})
 
 	// A second launch asked for the window: bring it back to the front.
