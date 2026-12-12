@@ -1,0 +1,12 @@
+{
+  "node": {
+    "name": "node",
+    "requested": "22.24.0",
+    "current": "22.24.0",
+    "bump": null,
+    "latest": "26.15.0",
+    "source": {
+      "type": "unknown"
+    }
+  }
+}

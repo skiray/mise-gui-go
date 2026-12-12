@@ -1,0 +1,461 @@
+package pages
+
+import (
+	"strings"
+
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"mise-gui-go/internal/mise"
+	"mise-gui-go/internal/store"
+	"mise-gui-go/internal/view/theme"
+)
+
+var (
+	toolsSplit = s.Of(s.Width(s.Fill), s.Height(s.Fill))
+
+	pane = s.Of(
+		s.Width(s.Fill), s.Height(s.Fill),
+		s.Padding(theme.Space4),
+		s.Gap(theme.Space2),
+		s.Radius(theme.RadiusPanel),
+		s.Background(theme.Panel),
+		s.BorderWidth(1),
+		s.BorderColor(theme.Border),
+	)
+	paneTitle = s.Of(s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted))
+
+	toolRow = s.Of(
+		s.Width(s.Fill),
+		s.Padding(theme.Space3),
+		s.Radius(theme.RadiusButton),
+		s.TextColor(theme.Text),
+		s.Hover(s.Background(theme.PanelRaised)),
+	)
+	toolRowSelected = s.Of(toolRow,
+		s.Background(theme.PanelRaised),
+		s.TextColor(theme.Accent),
+	)
+	toolName  = s.Of(s.FontSize(theme.SizeBodyLg), s.FontWeight(s.Semibold))
+	toolMeta  = s.Of(s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted))
+	detailH2  = s.Of(s.FontSize(theme.SizeH2), s.FontWeight(s.Bold), s.TextColor(theme.Text))
+	detailSub = s.Of(s.FontSize(theme.SizeBody), s.TextColor(theme.TextMuted))
+
+	versionRow = s.Of(
+		s.Width(s.Fill),
+		s.Padding(theme.Space3),
+		s.Gap(theme.Space3),
+		s.Radius(theme.RadiusInput),
+		s.Background(theme.PanelRaised),
+	)
+	versionNum  = s.Of(s.FontSize(theme.SizeBodyLg), s.FontWeight(s.Semibold), s.TextColor(theme.Text))
+	badgeActive = s.Of(
+		s.Padding(2, 8), s.Radius(999),
+		s.Background(theme.PanelMuted),
+		s.TextColor(theme.Accent),
+		s.FontSize(theme.SizeCaption),
+	)
+	badgeMuted = s.Of(badgeActive, s.TextColor(theme.TextMuted))
+	badgeWarn  = s.Of(badgeActive, s.TextColor(theme.Warning))
+)
+
+// Tools is the tools page of spec §6.3: a list of tool names on the left, the
+// versions of the selected one on the right.
+func Tools(app *store.App) {
+	// Dynamic, not the shell's body: the page redraws itself when the
+	// language changes, wherever it is mounted.
+	ui.Dynamic(func() { toolsView(app) })
+}
+
+func toolsView(app *store.App) {
+	ui.Split(app.ToolsSplit,
+		func() { toolList(app) },
+		func() { toolDetail(app) },
+	).Style(toolsSplit)
+}
+
+func toolList(app *store.App) {
+	ui.Column().Style(pane).Children(func() {
+		ui.Text(app.T("tools.title")).Style(paneTitle)
+		ui.Dynamic(func() {
+			tools := app.Tools()
+			if len(tools) == 0 {
+				ui.Text(func() string {
+					if app.Loading.Get() {
+						return app.T("tools.loading")
+					}
+					return app.T("tools.empty")
+				}).Style(toolMeta)
+				return
+			}
+			ui.For(app.Tools, func(t store.Tool) string { return t.Name }, func(t store.Tool) {
+				name := t.Name
+				ui.Dynamic(func() {
+					style := toolRow
+					if app.Selected.Get() == name {
+						style = toolRowSelected
+					}
+					ui.Row().Style(style).OnClick(func() { app.Select(name) }).Children(func() {
+						ui.Text(name).Style(toolName)
+						ui.Box().Style(s.Grow(1))
+						ui.Text(versionCountLabel(app, t)).Style(toolMeta)
+					})
+				})
+			})
+		})
+	})
+}
+
+// versionCountLabel is the small right-hand note of a tool row.
+func versionCountLabel(app *store.App, t store.Tool) string {
+	if n := t.InstalledCount(); n > 0 {
+		return app.T("tools.installedN", n)
+	}
+	return app.T("tools.notInstalled")
+}
+
+func toolDetail(app *store.App) {
+	ui.Column().Style(pane).Children(func() {
+		ui.Dynamic(func() {
+			name := app.Selected.Get()
+			tool, ok := app.Tool(name)
+			if !ok {
+				ui.Text(app.T("tools.pickTool")).Style(detailSub)
+				return
+			}
+
+			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
+				ui.Column().Style(s.Gap(theme.Space1), s.Grow(1)).Children(func() {
+					ui.Text(tool.Name).Style(detailH2)
+					ui.Text(activeLabel(app, tool)).Style(detailSub)
+				})
+				ui.Button(app.T("tools.installNew")).Style(actionButton).OnClick(func() {
+					app.Notice.Set("")
+					app.LoadRemote(tool.Name)
+				})
+				ui.Button(app.T("tools.upgrade")).Style(actionButton).OnClick(func() {
+					app.PrepareUpgrade(tool.Name, false)
+				})
+				ui.Button(app.T("tools.upgradeBump")).Style(actionButton).OnClick(func() {
+					app.PrepareUpgrade(tool.Name, true)
+				})
+				ui.Button(app.T("tools.prune")).Style(actionButton).OnClick(func() {
+					app.LoadPrunable()
+					app.PreparePrune()
+				})
+			})
+
+			ui.Show(func() bool { return app.PruneList.Get() != "" }, func() {
+				ui.Column().Style(
+					s.Width(s.Fill), s.Gap(theme.Space1), s.Padding(theme.Space3),
+					s.Radius(theme.RadiusInput), s.Background(theme.PanelMuted),
+				).Children(func() {
+					ui.Text(app.T("tools.prunePreview")).Style(paneTitle)
+					ui.Text(func() string { return app.PruneList.Get() }).
+						Style(s.Of(mono, s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted)))
+				})
+			})
+
+			if app.RemoteTools.Get() == tool.Name {
+				installPanel(app, tool.Name)
+			}
+
+			ui.Text(app.T("tools.versions")).Style(paneTitle)
+			if len(tool.Versions) == 0 {
+				ui.Text(app.T("tools.noVersions")).Style(toolMeta)
+				return
+			}
+			for _, v := range tool.Versions {
+				versionLine(app, tool.Name, v)
+			}
+			actionBar(app)
+		})
+	})
+}
+
+// versionLine draws one version of the selected tool.
+func versionLine(app *store.App, tool string, v mise.ToolVersion) {
+	version := v.Version
+	// Two records of one version come from two backends: mise only tells them
+	// apart by install path.
+	hint := ""
+	if t, ok := app.Tool(tool); ok {
+		hint = t.BackendHint(v)
+	}
+	ui.Row().Style(versionRow).Children(func() {
+		ui.Text(v.Version).Style(versionNum)
+		if hint != "" {
+			ui.Text(hint).Style(badgeMuted)
+		}
+		if v.Active {
+			ui.Text(app.T("tools.active")).Style(badgeActive)
+		}
+		if !v.Installed {
+			ui.Text(app.T("tools.notInstalled")).Style(badgeWarn)
+		}
+		ui.Box().Style(s.Grow(1))
+		if v.RequestedVersion != "" {
+			ui.Text(app.T("tools.requested", v.RequestedVersion)).Style(toolMeta)
+		}
+		if src := v.Source["type"]; src != "" {
+			ui.Text(src).Style(badgeMuted)
+		}
+		if v.Installed {
+			ui.Button(app.T("tools.setGlobal")).Style(rowButton).OnClick(func() { app.PrepareUseGlobal(tool, version) })
+			ui.Button(app.T("tools.uninstall")).Style(rowButton).OnClick(func() {
+				app.PrepareUninstall(tool, version, v.RequestedVersion, v.Source["path"], false)
+			})
+		}
+		ui.Button(app.T("tools.setProject")).Style(rowButton).OnClick(func() { pickProjectDirectory(app, tool, version) })
+	})
+}
+
+// pickProjectDirectory asks for a project folder, then stages `use --path`.
+// The dialog blocks, so it runs off the main thread and posts its result back.
+func pickProjectDirectory(app *store.App, tool, version string) {
+	c := ui.Current()
+	go func() {
+		dirs, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title:     app.T("tools.projectDialog"),
+			Directory: true,
+		})
+		if err != nil || len(dirs) == 0 {
+			return
+		}
+		dir := dirs[0]
+		c.Post(func() { app.PrepareUseProject(dir, tool, version) })
+	}()
+}
+
+// activeLabel is the line under the tool name.
+func activeLabel(app *store.App, t store.Tool) string {
+	if v, ok := t.Active(); ok {
+		return app.T("tools.activeVersion", v.Version)
+	}
+	if n := t.InstalledCount(); n > 0 {
+		return app.T("tools.installedIdle", n)
+	}
+	return app.T("tools.noneInstalled")
+}
+
+// actionBar shows the staged action: what would run, what mise said about it,
+// and the buttons that decide.
+func actionBar(app *store.App) {
+	ui.Dynamic(func() {
+		label := app.ActionLabel.Get()
+		if label == "" {
+			return
+		}
+		uninstall := app.StagedKind.Get() == "uninstall"
+		requested := app.StagedRequest.Get()
+		configPath := app.StagedConfigPath.Get()
+		ui.Column().Style(
+			s.Width(s.Fill), s.Gap(theme.Space2), s.Padding(theme.Space4),
+			s.Radius(theme.RadiusInput), s.Background(theme.PanelMuted),
+		).Children(func() {
+			ui.Text(label).Style(s.Of(detailH2, s.Grow(1)))
+			ui.Show(func() bool { return app.Command.Get() != "" }, func() {
+				ui.Text(func() string { return app.Command.Get() }).Style(s.Of(mono, s.TextColor(theme.Info)))
+			})
+			if uninstall {
+				ui.Text(app.T("tools.uninstallWarning")).
+					Style(s.Of(s.FontSize(theme.SizeCaption), s.TextColor(theme.Warning)))
+			}
+			ui.Show(func() bool { return app.Preview.Get() != "" }, func() {
+				ui.Text(func() string { return app.Preview.Get() }).Style(s.Of(mono, toolMeta))
+			})
+			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
+				ui.Button(func() string {
+					if app.Busy.Get() != "" {
+						return app.T("tools.executing")
+					}
+					return app.T("tools.confirmRun")
+				}).Style(actionButton).OnClick(func() { app.RunPrepared() })
+				if uninstall && requested != "" {
+					ui.Button(app.T("tools.uninstallAndConfig")).Style(actionButton).OnClick(func() {
+						app.PrepareUninstall(app.StagedTool.Get(), app.StagedVersion.Get(), requested, configPath, true)
+					})
+				}
+				ui.Button(app.T("tools.cancel")).Style(actionButton).OnClick(func() { app.ClearAction() })
+			})
+		})
+	})
+}
+
+// installPanel is the install flow of spec §6.4: pick a version, see the
+// command and its dry-run, then run it with the output streaming below.
+func installPanel(app *store.App, tool string) {
+	ui.Column().Style(
+		s.Width(s.Fill), s.Gap(theme.Space2), s.Padding(theme.Space4),
+		s.Radius(theme.RadiusInput), s.Background(theme.PanelRaised),
+	).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
+			ui.Text(app.T("tools.installTitle", tool)).Style(s.Of(detailH2, s.Grow(1)))
+			ui.Button(app.T("tools.collapse")).Style(actionButton).OnClick(func() {
+				app.RemoteTools.Set("")
+				app.Pick.Set("")
+				app.Command.Set("")
+				app.Preview.Set("")
+			})
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
+			ui.TextInput(app.Search).Placeholder(app.T("tools.searchHint")).Style(s.Width(260))
+			ui.Toggle(app.HideInstalled, app.T("tools.hideInstalled"))
+			ui.Button(func() string {
+				if app.RemotePrerelease.Get() {
+					return app.T("tools.prereleaseOn")
+				}
+				return app.T("tools.prerelease")
+			}).Style(rowButton).OnClick(func() {
+				app.RemotePrerelease.Set(!app.RemotePrerelease.Get())
+				app.LoadRemote(tool)
+			})
+		})
+
+		// Dynamic, not the panel body: the search box must filter as it is
+		// typed, and the body runs once.
+		ui.Dynamic(func() {
+			versions := filteredRemote(app)
+			if len(versions) == 0 {
+				ui.Text(app.T("tools.noMatch")).Style(toolMeta)
+				return
+			}
+			ui.Text(app.T("tools.matches", len(versions))).Style(toolMeta)
+			for _, v := range versions {
+				remoteLine(app, tool, v)
+			}
+		})
+
+		ui.Dynamic(func() {
+			if cmd := app.Command.Get(); cmd != "" {
+				ui.Text(cmd).Style(s.Of(mono, s.TextColor(theme.Info)))
+			}
+			if preview := app.Preview.Get(); preview != "" {
+				ui.Text(preview).Style(s.Of(mono, toolMeta))
+			}
+		})
+
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
+			ui.Button(func() string {
+				if app.Busy.Get() != "" {
+					return app.T("tools.running")
+				}
+				return app.T("tools.run")
+			}).Style(actionButton).OnClick(func() {
+				// Only a staged action may run: clicking Run after Cancel must
+				// not launch an install the user never confirmed.
+				if app.Pick.Get() != "" && app.ActionLabel.Get() != "" {
+					app.RunPrepared()
+				}
+			})
+			ui.Show(func() bool { return app.Busy.Get() != "" }, func() {
+				ui.Button(app.T("tools.stop")).Style(actionButton).OnClick(func() { app.Cancel() })
+			})
+			ui.Button(app.T("tools.clearLog")).Style(actionButton).OnClick(func() { app.ClearLog() })
+		})
+
+		ui.Dynamic(func() {
+			lines := app.Log()
+			if len(lines) == 0 {
+				return
+			}
+			ui.Text(app.T("tools.log", len(lines))).Style(paneTitle)
+			// The newest lines stay in view unless the user scrolls away, as
+			// FollowEnd does: a long install keeps its live tail visible.
+			start := 0
+			if len(lines) > 200 {
+				start = len(lines) - 200
+			}
+			ui.ScrollView().Style(
+				s.Width(s.Fill), s.Height(180), s.Padding(theme.Space2),
+				s.Radius(theme.RadiusInput), s.Background(theme.PanelMuted),
+			).FollowEnd().Children(func() {
+				for _, line := range lines[start:] {
+					ui.Text(line).Style(s.Of(mono, s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted)))
+				}
+			})
+		})
+	})
+}
+
+// filteredRemote lists the fetched versions that match the search box.
+func filteredRemote(app *store.App) []mise.RemoteVersion {
+	all := app.Remote()
+	q := strings.TrimSpace(app.Search.Get())
+	hide := app.HideInstalled.Get()
+	keep := func(v mise.RemoteVersion) bool {
+		if q != "" && !strings.Contains(v.Version, q) {
+			return false
+		}
+		if hide && isInstalled(app, app.RemoteTools.Get(), v.Version) {
+			return false
+		}
+		return true
+	}
+	if q == "" {
+		out := make([]mise.RemoteVersion, 0, 20)
+		for i := len(all) - 1; i >= 0 && len(out) < 20; i-- {
+			if keep(all[i]) {
+				out = append(out, all[i])
+			}
+		}
+		return out
+	}
+	out := make([]mise.RemoteVersion, 0, 20)
+	for i := len(all) - 1; i >= 0 && len(out) < 20; i-- {
+		if keep(all[i]) {
+			out = append(out, all[i])
+		}
+	}
+	// Already newest first: do not reverse it again.
+	return out
+}
+
+// remoteLine is one installable version in the panel.
+func remoteLine(app *store.App, tool string, v mise.RemoteVersion) {
+	version := v.Version
+	installed := isInstalled(app, tool, version)
+	ui.Dynamic(func() {
+		style := toolRow
+		if app.Pick.Get() == version {
+			style = toolRowSelected
+		}
+		ui.Row().Style(style).OnClick(func() { app.PreviewInstall(tool, version) }).Children(func() {
+			ui.Text(version).Style(toolName)
+			if installed {
+				ui.Text(app.T("tools.installed")).Style(badgeActive)
+			}
+			if v.IsPrerelease() {
+				ui.Text(app.T("tools.prerelease")).Style(badgeWarn)
+			}
+			ui.Box().Style(s.Grow(1))
+			if v.CreatedAt != "" {
+				ui.Text(shortDate(v.CreatedAt)).Style(toolMeta)
+			}
+		})
+	})
+}
+
+// shortDate keeps the day of an ISO timestamp.
+func shortDate(s string) string {
+	if i := strings.IndexByte(s, 'T'); i > 0 {
+		return s[:i]
+	}
+	return s
+}
+
+// isInstalled reports whether this remote version is already on disk, so the
+// list does not offer to install what is already there.
+func isInstalled(app *store.App, tool, version string) bool {
+	t, ok := app.Tool(tool)
+	if !ok {
+		return false
+	}
+	for _, v := range t.Versions {
+		if v.Installed && v.Version == version {
+			return true
+		}
+	}
+	return false
+}

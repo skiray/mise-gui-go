@@ -1,0 +1,28 @@
+{
+  "java": [
+    {
+      "version": "21.0.13.1+2.0.LTS",
+      "requested_version": "21",
+      "install_path": "C:\\Users\\user\\AppData\\Local\\mise\\installs\\java\\21.0.13.1+2.0.LTS",
+      "source": {
+        "type": "mise.toml",
+        "path": "C:\\Users\\user\\AppData\\Local\\Temp\\mise-fixture-project\\mise.toml"
+      },
+      "installed": false,
+      "active": false
+    }
+  ],
+  "node": [
+    {
+      "version": "22.24.0",
+      "requested_version": "22",
+      "install_path": "C:\\Users\\user\\AppData\\Local\\mise\\installs\\node\\22.24.0",
+      "source": {
+        "type": "mise.toml",
+        "path": "C:\\Users\\user\\AppData\\Local\\Temp\\mise-fixture-project\\mise.toml"
+      },
+      "installed": true,
+      "active": true
+    }
+  ]
+}
