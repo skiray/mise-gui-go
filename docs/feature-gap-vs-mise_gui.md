@@ -1,11 +1,12 @@
 # 功能差距：mise gui go vs likaia/mise_gui
 
-- 基准版本：`likaia/mise_gui` **master**，commit `db111d7`（2026-05-18 最后推送，Dart/Flutter，190 stars，MIT）。
-- 方法：读完参考项目 `lib/` 下全部 service、models 与三个页面，逐条对照本仓库 `internal/`。
+- 基准版本：`likaia/mise_gui` **master**，commit `db111d7`（2026-05-18 最后推送，Dart/Flutter 1.0.8+9，190 stars，MIT）。
+- 方法：读完参考项目 `lib/` 下全部 service、models 与四个功能页（dashboard/tools/projects/config）及 shell，逐条对照本仓库 `internal/`。
+- 核实：2026-12-12 重新 clone `db111d7`，并用 GitHub API 核对 stars/license/default branch；下表标注了参考代码与本项目的实际差异。
 - 图例：**✅ 有**（可能实现方式不同）、**◐ 部分**、**❌ 没有**。
 
-> 注：参考项目没有独立的「设置」页——它的外观/语言等配置放在外壳，mise 的运行时设置放进配置页；
-> 本项目多一个设置页，所以下表的「设置」一节按能力对齐，不按页面位置对齐。
+> 注：参考项目没有独立的「设置」页——主题等外观配置放在外壳，mise 的运行时设置放进配置页；
+> 本项目多一个设置页（主题、语言、mise 路径、历史），所以下表的「设置」一节按能力对齐，不按页面位置对齐。
 
 ---
 
@@ -15,8 +16,8 @@
 |---|---|---|---|
 | 指标卡：当前系统 / 已装工具 / 项目覆盖 / mise 版本 | ✅ | ✅ | 本项目系统卡更细（OS 名、Build、架构、CPU、内存、磁盘、mise 占用） |
 | 卡片点击跳转 | ✅ | ✅ | |
-| **mise 本体检查更新 + 一键升级** | ✅ | ❌ | 参考会调 GitHub `releases/latest` 比对版本，再探测安装渠道：Homebrew `brew upgrade mise` / Scoop `scoop update mise` / winget `winget upgrade --id jdx.mise` / 兜底 `mise self-update --yes`，带流式日志。本项目只显示版本号 |
-| 最近活动「查看全部」 | ✅ 弹对话框 | ◐ | 现在跳到设置页，没有详情视图 |
+| **mise 本体检查更新 + 一键升级** | ✅ | ❌ | 参考会调 GitHub `releases/latest` 比对版本，再探测安装渠道：Homebrew `brew upgrade mise` / Scoop `scoop update mise` / winget `winget upgrade jdx.mise` / 兜底 `mise self-update --yes`，带流式日志。本项目只显示版本号 |
+| 最近活动「查看全部」 | ✅ 独立弹对话框 | ✅ 设置页历史列表，可逐条点开详情 | 本项目放在设置页，参考是弹窗；两边都有详情 |
 | 最近活动条数 | 3 | 5 | |
 | 自动刷新 | ✅ 5 秒轮询（页面可见且 App resumed） | ❌ | 只能手动点「刷新」或动作完成后重读 |
 
@@ -29,7 +30,7 @@
 | 版本徽章：当前 / 已装 / 待装 / 来源 | ✅ | ✅ | 另有 backend 同名版本区分 |
 | 安装新版本（远端列表） | ✅ | ✅ | |
 | **远端版本按大版本线给「最新发行版」建议（≤5 条）** | ✅ | ❌ | 本项目只有最新 20 条 + 关键词搜索 |
-| 设全局 / 设项目 | ✅（靠 `use` 与 `use --global`） | ✅（`use -g` / `use --path` + 目录选择器） | |
+| 设全局 / 设项目 | ✅（全局用 `use --global`，项目用当前目录的 `use`） | ✅（`use --global` / `use --path` + 目录选择器） | 参考没有项目目录选择器 |
 | 卸载单版本 | ✅ | ✅ | 另有「卸载并移除配置」 |
 | **卸载整个工具** | ✅ `use --global --remove` + `uninstall --all` | ❌ | 只能逐个版本卸载 |
 | 升级单工具 / 全部升级 | ◐ 只是 `install` + `use` 拼两条 | ✅ `upgrade --inactive --bump` | 本项目更正确 |
@@ -37,8 +38,8 @@
 | 操作确认面板 | ✅ 命令 + 影响文件 + 影响范围 + 风险提示 + 复制命令 | ◐ 命令 + 真实 `--dry-run` 输出 + 卸载警告 | 缺「复制命令」「影响文件/范围」；但参考的 dry-run 是假的，本项目是真跑 |
 | 执行进度 | ✅ 逐命令、exit code、末 80 行 | ✅ 流式输出、可停止、可清空 | |
 | **失败后清理 mise 残留锁文件** | ✅ 扫描 `mise/lockfiles/`，删掉本次新增/报错里点名的锁文件 | ❌ | Windows 上 mise 卡死过之后会一直报锁，这个很有用 |
-| 工具分类 / 描述（category、description） | ✅ | ❌ | |
-| 远端 channel 标记（rolling / 滚动版本） | ✅ | ◐ 只有「预发布」徽章 | |
+| 工具分类 / 描述（category、description） | ◐ 显示 category；description 在模型/服务里但页面未使用 | ❌ | |
+| 远端 channel 标记（rolling / 滚动版本） | ◐ 数据模型有 rolling/channel，UI 只用于过滤建议，未直接展示 | ◐ 有「含预发布」过滤和预发布徽章，未显示 rolling channel | |
 | 诊断命令 `mise current` / `which` / `env -J` / `settings ls --json-extended` | ✅ | ❌ | 参考用它们填配置页和排错预览 |
 
 ## 3. 项目页
@@ -46,20 +47,20 @@
 | 能力 | 参考 | 本项目 | 说明 |
 |---|---|---|---|
 | 扫描根管理 | ✅ 增 / 删 / **启用·暂停** / 父子目录自动去重 / 危险目录二次确认 | ◐ 只能增删 | 见下两行 |
-| **危险目录风险确认** | ✅ 磁盘根、UNC、系统目录、家目录弹确认 | ❌ | 扫 `C:\` 会走几十万目录，属于安全问题 |
+| **危险目录风险确认** | ✅ Windows 磁盘根、UNC 根、`/`、macOS 卷根、Linux 挂载点弹确认（不检查家目录） | ❌ | 扫 `C:\` 会走几十万目录，属于安全问题 |
 | **扫描根启用/暂停 + 包含关系去重** | ✅ 持久化 `project_scan_directories.json` | ❌ 存进 settings.json，单层列表 | |
-| 扫描深度/数量上限 | ✅ 3 层、每根 240 目录 / 80 项目 | ✅ 有 `project.DefaultLimits()` | 参数值需对齐 |
-| 识别 `.tool-versions`、`.node-version` 等 | ✅ | ✅ | |
+| 扫描深度/数量上限 | ✅ 3 层、每根 240 目录 / 80 项目 | ✅ `project.DefaultLimits()` 为 6 层、全局 5000 项 | 参数口径不同 |
+| 识别 `.tool-versions`、`.node-version` 等 | ✅ `mise.toml` / `mise.local.toml` / `.mise.local.toml` / `.tool-versions` / idiomatic 文件 | ✅ 另支持 `.mise.toml`、`.rust-toolchain`、`mise/config.toml`、`.mise/config.toml` | 本项目扫描面更宽 |
 | 项目覆盖展示 | ✅ 5 列表格（项目/工具/项目版本/全局版本/扫描根） | ◐ 卡片 + 工具胶囊 | 缺「来自哪个扫描根」 |
 | 只显示有覆盖的项目 | ✅ | ❌ 全列，按覆盖数排序 | 设计取舍 |
 | 改项目里的版本 | ❌ 只读 | ✅ | 本项目多出 |
-| 单项目重试 / 搜索 | ◐ | ✅ | 本项目多出 |
+| 单项目重试 / 搜索 | ❌ 只有整页「重新扫描」 | ✅ | 本项目多出 |
 | 打开目录 | ❌ | ✅ `ShowItemInFolder` | 本项目多出 |
 | 文件监听自动刷新 | ✅ 监听全局 config + 所有项目配置，320ms 防抖 | ❌ | |
 
 ## 4. 配置页
 
-这是差距最大的一页：参考是**结构化表单**，本项目是**全文 TOML 编辑器**。
+这是差距最大的一页：参考以**结构化表单**为主，也提供整段文本编辑；本项目是**带 TOML 高亮的全文编辑器 + diff**。
 
 | 能力 | 参考 | 本项目 | 说明 |
 |---|---|---|---|
@@ -84,7 +85,7 @@
 | 语言 | ❌ 中文硬编码 | ✅ 中/英 | 本项目多出 |
 | mise 路径固定 / 改路径 / 重检 | ◐ 缺失则锁导航 + 安装引导 | ✅ 设置页可选可清 | 本项目多出 |
 | 侧栏折叠 / 窄屏 Drawer | ✅ 280↔112px，<980 变 AppBar+Drawer | ❌ 固定 292 | |
-| 单实例 | ❌ | ✅ 命名互斥体 | 本项目多出 |
+| 单实例 | ❌ | ✅ 命名互斥体 + 第二次启动聚焦事件 | 本项目多出 |
 | 窗口尺寸约束 | ✅ 默认 1510×870，最小 960×640 | ✅ 最小 960×640（main.go） | 侧栏折叠/窄屏 Drawer 仍缺 |
 | macOS 自绘标题栏 / 双击最大化 | ✅ | ❌ 仅 Windows 目标 | |
 | 全局快捷键 | ❌ | ❌ | 两边都没有 |
@@ -94,7 +95,7 @@
 | 能力 | 参考 | 本项目 | 说明 |
 |---|---|---|---|
 | 存储 | `gui_history.json`，上限 40 | `history.json`，上限 200 | |
-| 字段 | command / timestamp / detail / **status(success·failure·canceled)** / **exitCode** / **durationMs** / **stdout** / **stderr** / 两行摘要 | kind / spec / dir / command / ok / canceled / err / stdout / stderr / 时刻 | ◐ 缺 exitCode / durationMs |
+| 字段 | command / timestamp / detail / **level** / **status(success·failure·canceled)** / **exitCode** / **durationMs** / **stdout** / **stderr** / 两行摘要 | kind / spec / dir / command / ok / canceled / err / stdout / stderr / 时刻 | ◐ 缺 exitCode / durationMs / level / 摘要；本项目用 label + Err 代替 detail |
 | 详情对话框 | ✅ 命令可复制 + stdout/stderr 双面板 + 时间·exit·耗时 | ✅ 命令可复制 + stdout/stderr + 时间/状态/错误 | 缺 exitCode / durationMs |
 | 「查看全部」列表 | ✅ 对话框 | ✅ 设置页历史列表（上限 200） | |
 | 清空 / 筛选 / 导出 | ❌ 都没有 | ◐ 有清空 | 本项目多出（清空） |
@@ -113,12 +114,14 @@
 
 估算按本项目现有代码结构（store 单包 + MyGo 视图）粗估，含测试。
 
+> 2026-12-12 修复轮已完成：历史详情/取消状态、mise trust 项目入口、项目页 200 条历史列表、mise/config.toml 扫描。下面只列仍未做的事项。
+
 ### P0 — 直接影响可用性，建议下一轮做
 
 | # | 事项 | 工作量 |
 |---|---|---|
 | 1 | mise 本体检查更新 + 渠道探测一键升级（scoop/winget/brew/self-update） | 1.5 d |
-| 2 | 历史记录补字段 + 详情对话框（含 stdout/stderr、退出码、耗时、复制命令）+ 取消也记一条 | 1 d |
+| 2 | 历史记录补 exitCode / durationMs / level / 摘要字段（详情对话框、stdout/stderr、取消状态已完成） | 0.3 d |
 | 3 | 自动刷新：全局/项目配置监听 + 仪表盘可见时轮询 | 1.5 d |
 | 4 | 配置页结构化面板（`[settings]` 五项、代理四组双向变量、Java 别名）+ 输入校验 | 2.5 d |
 
@@ -150,13 +153,33 @@
 - 工具页搜索结果、隐藏已装、左列表右详情分栏。
 - **真实 `--dry-run` 预览**（参考的预览是静态命令字符串，不调 mise）。
 - 项目页可以改项目里的版本、可搜索、可单项目重试、可打开目录。
-- 配置页全文高亮编辑器（参考只能整段纯文本 + 少数表单）。
-- mise 缺失时的安装引导页、单实例互斥、命令可取消、系统信息卡更完整。
+- 项目扫描支持 `mise/config.toml`、`.mise/config.toml` 及 `.local` 变体（参考只认根目录配置）。
+- 项目卡片在 mise 报 untrusted 时提供 `mise trust` 入口。
+- 配置页全文 TOML 高亮编辑器 + diff（参考是结构化表单 + 整段纯文本）。
+- 历史记录上限 200（参考 40），且总览/设置页都能点开详情。
+- mise 缺失时的安装引导页、单实例互斥 + 聚焦事件、命令可取消、系统信息卡更完整。
 
 ## 两边都没有（想拉开差距可以补）
 
-- `mise trust` / `untrust`（未信任项目会被 mise 拒绝）。
+- `mise untrust`（本项目只有项目页的 trust 入口，没有信任管理/撤销列表）。
 - `mise tasks` 任务列表与运行。
 - `mise registry` / `mise plugins` 浏览。
 - `[tasks]` 段的编辑。
 - 全局快捷键。
+
+
+---
+
+## 核对记录（2026-12-12）
+
+- 参考仓库：`git clone https://github.com/likaia/mise_gui.git`，HEAD = `db111d7dc616d21c9b527ca708600da74201376a`，`pubspec.yaml` = `1.0.8+9`；GitHub API：190 stars、MIT、默认分支 master、最后 push 2026-05-18。
+- 自动刷新与最近活动：`lib/features/dashboard/presentation/dashboard_page.dart` 的 `_autoRefreshInterval = Duration(seconds: 5)`、`WidgetsBindingObserver`；`lib/repositories/dashboard_repository.dart` 的 `recentHistory.take(3)`。
+- 历史：`lib/services/history_service.dart` 的 `maxEntries = 40`；`lib/models/app_models.dart` 的 `HistoryEntry` 字段；`lib/shared/ui/history_entry_dialog.dart` 的 stdout/stderr 双面板与命令复制。
+- 项目扫描：`lib/services/project_scan_service.dart` 的 `maxDepth = 3`、`maxDirectoriesPerRoot = 240`、`maxProjectsPerRoot = 80`；`lib/services/scan_directory_service.dart` 的 `enabled` 与父子去重。
+- 危险目录：`lib/features/projects/presentation/projects_page.dart` 的 `scanDirectoryRiskForPath` 只覆盖 Windows 磁盘根、UNC 根、`/`、macOS 卷、Linux 挂载点，**不包含家目录**。
+- 项目页重试/搜索：参考只有整页「重新扫描」，没有单项目重试或搜索；`_workspaceConfigNames` 只列 `mise.toml` / `mise.local.toml` / `.mise.local.toml`。
+- 工具页：`lib/features/tools/presentation/tools_page.dart` 的 `selectVersionSuggestions`（按大版本取最新、`take(5)`）、卸载整工具命令、`_appendLogLines`（末 80 行）；`lib/services/mise_action_service.dart` 的 lockfiles 清理。
+- 设置确认面板：`lib/shared/ui/action_preview_dialog.dart` 的命令复制、影响文件、影响范围、风险提示。
+- 配置页：`lib/services/config_service.dart` 的 5 个运行时设置、4 组代理（大小写双写）、Java alias；`lib/features/config/presentation/config_page.dart` 的三态布尔下拉、整数/空白/代理 URI 校验、Java 别名至少 1 条。
+- 应用自身更新：`lib/services/app_update_service.dart` 的 `tags?per_page=1` + 版本比较 + release body；`lib/app/bootstrap/app.dart` 的启动提示。
+- 外壳：`lib/app/shell/app_shell.dart` 的 980 断点、280/112 侧栏、macOS immersive chrome、双击最大化；`windows/runner/main.cpp` 的 1510×870 / 最小 960×640。
