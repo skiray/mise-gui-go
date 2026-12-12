@@ -129,6 +129,7 @@ func View(app *store.App) {
 	pages.HistoryDetailDialog(app)
 	pages.ScanDirRiskDialog(app)
 	pages.StructuredConfigDialog(app)
+	pages.NewToolDialog(app)
 }
 
 func view(app *store.App) {

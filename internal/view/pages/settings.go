@@ -129,6 +129,38 @@ func settingsView(app *store.App) {
 			})
 
 			ui.Column().Style(settingsCard).Children(func() {
+				ui.Text(app.T("settings.diagnostics")).Style(sectionHi)
+				ui.Text(app.T("settings.diagnosticsHint")).
+					Style(s.Of(body, s.FontSize(theme.SizeCaption)))
+				ui.Row().Style(settingRow).Children(func() {
+					ui.TextInput(app.DiagTool).Placeholder(app.T("diag.tool")).Style(s.Grow(1))
+				})
+				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space2), s.Wrap(true)).Children(func() {
+					ui.Button(app.T("diag.current")).Style(rowButton).OnClick(func() { app.RunDiagnostic("current") })
+					ui.Button(app.T("diag.which")).Style(rowButton).OnClick(func() { app.RunDiagnostic("which") })
+					ui.Button(app.T("diag.env")).Style(rowButton).OnClick(func() { app.RunDiagnostic("env") })
+					ui.Button(app.T("diag.settings")).Style(rowButton).OnClick(func() { app.RunDiagnostic("settings") })
+				})
+				ui.Dynamic(func() {
+					if app.DiagBusy.Get() {
+						ui.Text(app.T("diag.running")).Style(metricNote)
+					}
+					if cmd := app.DiagCommand.Get(); cmd != "" {
+						ui.Text(cmd).Style(s.Of(mono, s.TextColor(theme.Info)))
+					}
+					if out := app.DiagOutput.Get(); out != "" {
+						ui.Text(app.T("diag.output")).Style(paneTitle)
+						ui.ScrollView().Style(
+							s.Width(s.Fill), s.MaxHeight(240), s.Padding(theme.Space2),
+							s.Radius(theme.RadiusInput), s.Background(theme.PanelMuted),
+						).Children(func() {
+							ui.Text(out).Style(s.Of(mono, s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted)))
+						})
+					}
+				})
+			})
+
+			ui.Column().Style(settingsCard).Children(func() {
 				ui.Text(app.T("settings.history")).Style(sectionHi)
 				ui.Text(func() string {
 					n := len(app.History())

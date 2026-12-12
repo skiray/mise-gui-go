@@ -133,6 +133,18 @@ type App struct {
 	ProjectSearch *ui.Signal[string]
 	// PendingScanDir holds a risky scan root waiting for confirmation.
 	PendingScanDir *ui.Signal[string]
+	// Diagnostics: the tool name for which, the command, busy state and output.
+	DiagTool    *ui.Signal[string]
+	DiagBusy    *ui.Signal[bool]
+	DiagCommand *ui.Signal[string]
+	DiagOutput  *ui.Signal[string]
+	// NewTool dialog: a tool name/version the user wants to install from
+	// scratch, plus its remote version lookup.
+	NewToolOpen    *ui.Signal[bool]
+	NewToolName    *ui.Signal[string]
+	NewToolVersion *ui.Signal[string]
+	NewToolBusy    *ui.Signal[bool]
+	NewToolError   *ui.Signal[string]
 
 	// ConfigPath is the file the config page has open, ConfigDiff its staged
 	// preview, and ConfigPending whether a write waits for confirmation.
@@ -195,6 +207,10 @@ type App struct {
 	previewID atomic.Uint64
 	remoteID  atomic.Uint64
 	pruneID   atomic.Uint64
+	newToolID atomic.Uint64
+
+	newToolRemote []mise.RemoteVersion
+	newToolRev    *ui.Signal[int]
 
 	projects         []ProjectCoverage
 	projectsRev      *ui.Signal[int]
@@ -344,6 +360,15 @@ func New() *App {
 		HideInstalled:              ui.NewSignal(false),
 		ProjectSearch:              ui.NewSignal(""),
 		PendingScanDir:             ui.NewSignal(""),
+		NewToolOpen:                ui.NewSignal(false),
+		NewToolName:                ui.NewSignal(""),
+		NewToolVersion:             ui.NewSignal(""),
+		NewToolBusy:                ui.NewSignal(false),
+		NewToolError:               ui.NewSignal(""),
+		DiagTool:                   ui.NewSignal(""),
+		DiagBusy:                   ui.NewSignal(false),
+		DiagCommand:                ui.NewSignal(""),
+		DiagOutput:                 ui.NewSignal(""),
 		ConfigPath:                 ui.NewSignal(""),
 		ConfigDiff:                 ui.NewSignal(""),
 		ConfigPending:              ui.NewSignal(false),
@@ -372,6 +397,7 @@ func New() *App {
 		projectsRev:                ui.NewSignal(0),
 		scanDirsRev:                ui.NewSignal(0),
 		historyRev:                 ui.NewSignal(0),
+		newToolRev:                 ui.NewSignal(0),
 		HistoryDetail:              ui.NewSignal[*HistoryEntry](nil),
 	}
 }

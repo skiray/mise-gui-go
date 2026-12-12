@@ -18,7 +18,7 @@ func TestSettingsShowsState(t *testing.T) {
 	app.MiseVersion.Set("2026.12.6")
 
 	tt := ui.NewTester(func() { Settings(app) }, 900, 700)
-	for _, want := range []string{"主题", "跟随系统", "深色", "浅色", "mise", "2026.12.6", "关于"} {
+	for _, want := range []string{"主题", "跟随系统", "深色", "浅色", "mise", "2026.12.6", "诊断命令", "关于"} {
 		if !tt.HasText(want) {
 			t.Errorf("settings does not show %q; texts: %v", want, tt.Texts())
 		}

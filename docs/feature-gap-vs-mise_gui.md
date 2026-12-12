@@ -29,7 +29,7 @@
 | 搜索 / 隐藏已装 | ❌ 没有 | ✅ | 本项目多出 |
 | 版本徽章：当前 / 已装 / 待装 / 来源 | ✅ | ✅ | 另有 backend 同名版本区分 |
 | 安装已管理工具的新版本 | ✅ | ✅ | 入口在已选工具详情里 |
-| **安装全新工具**（输入 Tool/Version，拉取远端候选） | ✅ 独立“安装新工具”对话框，可输入 redis 等未管理工具 | ❌ 只能对 `mise ls` 已有工具安装新版本 | 首次安装 redis/flutter 等需先用 CLI |
+| **安装全新工具**（输入 Tool/Version，拉取远端候选） | ✅ 独立“安装新工具”对话框，可输入 redis 等未管理工具 | ✅ 工具页“安装新工具”对话框：Tool/Version 输入、远端候选、安装 + 设全局 | |
 | **远端版本按大版本线给「最新发行版」建议（≤5 条）** | ✅ | ✅ 已加推荐版本 + rolling 过滤/徽章 | 搜索时隐藏推荐区 |
 | 设全局 / 设项目 | ✅（全局用 `use --global`，项目用当前目录的 `use`） | ✅（`use --global` / `use --path` + 目录选择器） | 参考没有项目目录选择器 |
 | 卸载单版本 | ✅ | ✅ | 另有「卸载并移除配置」 |
@@ -41,7 +41,7 @@
 | **失败后清理 mise 残留锁文件** | ✅ 扫描 `mise/lockfiles/`，删掉本次新增/报错里点名的锁文件 | ✅ 命令失败后清理新增/报错点名的锁文件 | |
 | 工具分类 / 描述（category、description） | ◐ 显示 category；description 在模型/服务里但页面未使用 | ❌ | |
 | 远端 channel 标记（rolling / 滚动版本） | ◐ 数据模型有 rolling/channel，UI 只用于过滤建议，未直接展示 | ◐ 有「含预发布」过滤和预发布徽章，未显示 rolling channel | |
-| 诊断命令 `mise current` / `which` / `env -J` / `settings ls --json-extended` | ✅ | ❌ | 参考用它们填配置页和排错预览 |
+| 诊断命令 `mise current` / `which` / `env -J` / `settings ls --json-extended` | ✅ | ✅ 设置页“诊断命令”面板，带输出滚动 | |
 
 ## 3. 项目页
 

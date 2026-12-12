@@ -69,15 +69,21 @@ func Tools(app *store.App) {
 }
 
 func toolsView(app *store.App) {
-	ui.Split(app.ToolsSplit,
-		func() { toolList(app) },
-		func() { toolDetail(app) },
-	).Style(toolsSplit)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(theme.Space3)).Children(func() {
+		actionBar(app)
+		ui.Split(app.ToolsSplit,
+			func() { toolList(app) },
+			func() { toolDetail(app) },
+		).Style(toolsSplit)
+	})
 }
 
 func toolList(app *store.App) {
 	ui.Column().Style(pane).Children(func() {
-		ui.Text(app.T("tools.title")).Style(paneTitle)
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space2), s.AlignSelf(s.Center)).Children(func() {
+			ui.Text(app.T("tools.title")).Style(s.Of(paneTitle, s.Grow(1)))
+			ui.Button(app.T("tools.installTool")).Style(rowButton).OnClick(func() { app.OpenNewToolDialog() })
+		})
 		ui.Dynamic(func() {
 			tools := app.Tools()
 			if len(tools) == 0 {
@@ -174,7 +180,6 @@ func toolDetail(app *store.App) {
 			for _, v := range tool.Versions {
 				versionLine(app, tool.Name, v)
 			}
-			actionBar(app)
 		})
 	})
 }
