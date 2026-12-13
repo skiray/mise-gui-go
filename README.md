@@ -4,12 +4,15 @@ Windows 上 mise 的图形化前端：看清本机装了哪些工具链、哪些
 
 规格书：[../mygo-mise-gui-spec.md](../mygo-mise-gui-spec.md) · 审批报告：[../mygo-mise-gui-spec-review.md](../mygo-mise-gui-spec-review.md)
 
-界面参考：[likaia/mise_gui](https://github.com/likaia/mise_gui)（Flutter 版 mise GUI）。布局、配色与交互照它对齐：
-浮动侧栏卡片、系统信息卡、带图标与箭头的指标卡、最近活动流。图标取自 Lucide（与该参考项目同一套）。
-
 改动记录：[CHANGELOG.md](CHANGELOG.md) · 项目状态/验收：[docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) · 参考项目对比：[docs/feature-gap-vs-mise_gui.md](docs/feature-gap-vs-mise_gui.md)
 
 **拿到成品**：`build/windows-amd64/mise-gui-go.exe`（便携版，15.9 MB，双击即用）。
+
+## 参考项目：likaia/mise_gui
+
+本项目的界面照着 [likaia/mise_gui](https://github.com/likaia/mise_gui) 做——一个用 Flutter 写的 mise 图形前端（Dart，MIT 协议）。布局、配色与交互对齐它：浮动侧栏卡片、系统信息卡、带图标与箭头的指标卡、最近活动流；图标同用 [Lucide](https://lucide.dev)。
+
+只参考了界面布局与交互设计，没有使用其源码，本项目全部代码独立实现。功能层面与它的逐项对比（哪些有、哪些部分有、哪些多出来）见 [docs/feature-gap-vs-mise_gui.md](docs/feature-gap-vs-mise_gui.md)。
 
 ## 发布说明
 
