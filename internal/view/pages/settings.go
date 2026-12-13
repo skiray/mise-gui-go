@@ -181,7 +181,7 @@ func settingsView(app *store.App) {
 					}
 				})
 				ui.Row().Style(s.AlignSelf(s.Start)).Children(func() {
-					ui.Button(app.T("settings.clearHistory")).Style(actionButton).OnClick(func() { app.ClearHistory() })
+					ui.Button(app.T("settings.clearHistory")).Style(actionButton).OnClick(func() { app.AskClearHistory() })
 				})
 			})
 		})
@@ -199,14 +199,30 @@ func themeChoice(app *store.App, label, value string) {
 	})
 }
 
+// ClearHistoryDialog asks before the operation record is emptied: one click
+// should not be able to erase it outright.
+func ClearHistoryDialog(app *store.App) {
+	ui.Dialog(app.ClearHistoryPending, func(panel ui.Element) {
+		panel.Style(s.Width(420), s.Gap(theme.Space3))
+		ui.Text(app.T("settings.clearHistoryAsk")).
+			Style(s.Of(sectionHi, s.FontSize(theme.SizeBodyLg)))
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.Justify(s.End)).Children(func() {
+			ui.Button(app.T("tools.cancel")).Style(actionButton).OnClick(func() { app.CancelClearHistory() })
+			ui.Button(app.T("settings.clearHistoryConfirm")).Style(actionButton).OnClick(func() { app.ClearHistory() })
+		})
+	})
+}
+
 // browseMisePath opens the system picker for an executable and fills the path
 // field with what the user chose. The dialog blocks, so it runs off the main
-// thread and posts the result back.
+// thread and posts the result back; the title is translated before the
+// goroutine, as signals are not for it.
 func browseMisePath(app *store.App) {
+	title := app.T("settings.misePathDialog")
 	c := ui.Current()
 	go func() {
 		files, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-			Title:   app.T("settings.misePathDialog"),
+			Title:   title,
 			Filters: []mygo.FileFilter{{Name: "mise", Extensions: []string{"exe", "*"}}},
 		})
 		if err != nil || len(files) == 0 {

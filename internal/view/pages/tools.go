@@ -222,12 +222,14 @@ func versionLine(app *store.App, tool string, v mise.ToolVersion) {
 }
 
 // pickProjectDirectory asks for a project folder, then stages `use --path`.
-// The dialog blocks, so it runs off the main thread and posts its result back.
+// The dialog blocks, so it runs off the main thread and posts its result back;
+// the title is translated before the goroutine, as signals are not for it.
 func pickProjectDirectory(app *store.App, tool, version string) {
+	title := app.T("tools.projectDialog")
 	c := ui.Current()
 	go func() {
 		dirs, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-			Title:     app.T("tools.projectDialog"),
+			Title:     title,
 			Directory: true,
 		})
 		if err != nil || len(dirs) == 0 {
@@ -424,36 +426,23 @@ func installPanel(app *store.App, tool string) {
 	})
 }
 
-// filteredRemote lists the fetched versions that match the search box.
+// filteredRemote lists the fetched versions that match the search box,
+// newest first, stopping at the first twenty that pass the filters.
 func filteredRemote(app *store.App) []mise.RemoteVersion {
 	all := app.Remote()
 	q := strings.TrimSpace(app.Search.Get())
 	hide := app.HideInstalled.Get()
-	keep := func(v mise.RemoteVersion) bool {
-		if q != "" && !strings.Contains(v.Version, q) {
-			return false
-		}
-		if hide && isInstalled(app, app.RemoteTools.Get(), v.Version) {
-			return false
-		}
-		return true
-	}
-	if q == "" {
-		out := make([]mise.RemoteVersion, 0, 20)
-		for i := len(all) - 1; i >= 0 && len(out) < 20; i-- {
-			if keep(all[i]) {
-				out = append(out, all[i])
-			}
-		}
-		return out
-	}
 	out := make([]mise.RemoteVersion, 0, 20)
 	for i := len(all) - 1; i >= 0 && len(out) < 20; i-- {
-		if keep(all[i]) {
-			out = append(out, all[i])
+		v := all[i]
+		if q != "" && !strings.Contains(v.Version, q) {
+			continue
 		}
+		if hide && isInstalled(app, app.RemoteTools.Get(), v.Version) {
+			continue
+		}
+		out = append(out, v)
 	}
-	// Already newest first: do not reverse it again.
 	return out
 }
 

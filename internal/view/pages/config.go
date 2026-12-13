@@ -104,9 +104,11 @@ func confirmSaveBar(app *store.App) {
 		ui.Dynamic(func() {
 			lines := strings.Split(strings.TrimRight(app.ConfigDiff.Get(), "\n"), "\n")
 			// A long file would make thousands of text elements; the panel
-			// scrolls, and this bounds what it builds.
+			// scrolls, and this bounds what it builds — but it says what it
+			// cut instead of ending silently.
 			if len(lines) > 500 {
-				lines = lines[:500]
+				rest := len(lines) - 500
+				lines = append(lines[:500], app.T("config.diffTruncated", rest))
 			}
 			ui.ScrollView().Style(
 				s.Width(s.Fill), s.MaxHeight(200),

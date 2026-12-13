@@ -60,6 +60,8 @@ func (a *App) HistoryLabel(e HistoryEntry) string {
 		return a.T("history.upgrade", e.Spec)
 	case "prune":
 		return a.T("history.prune")
+	case "self-update":
+		return a.T("history.selfUpdate")
 	case "trust":
 		return a.T("history.trust", name)
 	default:

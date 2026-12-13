@@ -145,3 +145,17 @@ func TestSetupReplacesPagesWhenMiseMissing(t *testing.T) {
 		t.Error("the dashboard is still drawn behind the setup screen")
 	}
 }
+
+// TestStatusBannerShowsActionError checks the banner keeps a failed write
+// visible even when reads succeed: action failures live in their own signal,
+// so the dashboard's background poll cannot wipe them.
+func TestStatusBannerShowsActionError(t *testing.T) {
+	app := store.New()
+	tt := ui.NewTester(func() { shell.View(app) }, 1280, 820)
+
+	app.ActionError.Set("mise install redis@8: build failed")
+	tt.Frame()
+	if !tt.HasText("build failed") {
+		t.Errorf("the action error banner is missing; texts: %v", tt.Texts())
+	}
+}

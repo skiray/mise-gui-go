@@ -6,11 +6,16 @@ package project
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 )
+
+// ErrLimitReached is what Scan returns when it stopped at MaxFiles: the
+// projects it found are real, but the tree was not read to the end.
+var ErrLimitReached = errors.New("scan stopped at its file limit")
 
 // Limits bound one scan, so a wrong root (a whole drive) cannot hang the app.
 type Limits struct {
@@ -18,6 +23,10 @@ type Limits struct {
 	MaxDepth int
 	// MaxFiles is how many directory entries to examine overall.
 	MaxFiles int
+	// Skip are directory trees the walk must not enter, such as roots the
+	// user paused. They are compared as normalized paths, so a paused child
+	// stays skipped even after a parent of it became a root itself.
+	Skip []string
 }
 
 // DefaultLimits are what the spec asks for.
@@ -107,6 +116,7 @@ func Scan(ctx context.Context, roots []string, limits Limits, onProgress func(Pr
 	byDir := map[string][]string{}
 	examined := 0
 	visited := 0
+	limitHit := false
 
 	for _, root := range roots {
 		if root == "" {
@@ -123,6 +133,12 @@ func Scan(ctx context.Context, roots []string, limits Limits, onProgress func(Pr
 		var walk func(dir string, depth int)
 		walk = func(dir string, depth int) {
 			if ctx.Err() != nil || examined >= limits.MaxFiles {
+				if examined >= limits.MaxFiles {
+					limitHit = true
+				}
+				return
+			}
+			if skippedDir(limits.Skip, dir) {
 				return
 			}
 			entries, err := os.ReadDir(dir)
@@ -158,9 +174,13 @@ func Scan(ctx context.Context, roots []string, limits Limits, onProgress func(Pr
 						continue
 					}
 					// conf.d holds mise config fragments and belongs to its
-					// parent directory: found below, not walked into.
+					// parent directory — but only when it really carries
+					// fragments, or any tree with a conf.d directory would
+					// count as a project.
 					if name == "conf.d" {
-						found = append(found, "conf.d/")
+						if hasTOML(filepath.Join(dir, name)) {
+							found = append(found, "conf.d/")
+						}
 						continue
 					}
 					if depth < limits.MaxDepth {
@@ -188,7 +208,47 @@ func Scan(ctx context.Context, roots []string, limits Limits, onProgress func(Pr
 		out = append(out, Project{Dir: dir, Name: filepath.Base(dir), ConfigFiles: files})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Dir < out[j].Dir })
-	return out, ctx.Err()
+	if ctx.Err() != nil {
+		return out, ctx.Err()
+	}
+	if limitHit {
+		return out, ErrLimitReached
+	}
+	return out, nil
+}
+
+// skippedDir reports whether dir sits inside one of the skip roots. Both
+// sides are lower-cased with forward slashes, which is how the store
+// normalizes Windows paths.
+func skippedDir(skip []string, dir string) bool {
+	if len(skip) == 0 {
+		return false
+	}
+	key := strings.ToLower(filepath.ToSlash(filepath.Clean(dir))) + "/"
+	for _, s := range skip {
+		sp := strings.ToLower(filepath.ToSlash(filepath.Clean(s)))
+		if !strings.HasSuffix(sp, "/") {
+			sp += "/"
+		}
+		if strings.HasPrefix(key, sp) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasTOML reports whether the directory holds at least one .toml file.
+func hasTOML(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".toml") {
+			return true
+		}
+	}
+	return false
 }
 
 // fileExists reports whether a regular file is at path.
@@ -206,6 +266,5 @@ func isConfig(name string) bool {
 	if strings.HasPrefix(name, "mise.") && strings.HasSuffix(name, ".toml") && name != "mise.local.toml" {
 		return true
 	}
-	// conf.d is a directory; its presence marks the parent as a project.
-	return name == "conf.d"
+	return false
 }

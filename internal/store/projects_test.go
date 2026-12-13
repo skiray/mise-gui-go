@@ -336,3 +336,123 @@ func TestIntegrationScanRealMise(t *testing.T) {
 		t.Errorf("tool = %+v", got.Tools[0])
 	}
 }
+
+// holdingRunner keeps every project listing in flight until its context ends,
+// which is where a stop lands: the coverage phase, after the walk.
+type holdingRunner struct {
+	fakeRunner
+	reading chan struct{}
+	once    sync.Once
+}
+
+func (r *holdingRunner) LS(ctx context.Context, q mise.LSQuery) (map[string][]mise.ToolVersion, error) {
+	if !q.Project {
+		return map[string][]mise.ToolVersion{}, nil
+	}
+	r.once.Do(func() { close(r.reading) })
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+// TestStopScanKeepsThePreviousCards pins what 停止 must do: a stop during the
+// coverage phase keeps the cards that were shown instead of turning every one
+// of them into a "context canceled" error.
+func TestStopScanKeepsThePreviousCards(t *testing.T) {
+	base := t.TempDir()
+	for _, name := range []string{"a", "b", "c"} {
+		dir := filepath.Join(base, name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "mise.toml"), []byte("[tools]\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runner := &holdingRunner{reading: make(chan struct{})}
+	app := newTestApp(t)
+	app.SetRunner(runner)
+	app.AddScanDir(base)
+
+	tt := ui.NewTester(func() {
+		ui.Button("scan").OnClick(func() { app.ScanProjects() })
+		ui.Button("stop").OnClick(func() { app.CancelScan() })
+	}, 400, 300)
+	if err := tt.Click("scan"); err != nil {
+		t.Fatal(err)
+	}
+	<-runner.reading // the coverage phase is in flight
+	if err := tt.Click("stop"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, tt, func() bool { return !app.Scanning.Peek() })
+
+	if got := app.Error.Peek(); got != "" {
+		t.Errorf("a stopped scan set an error: %q", got)
+	}
+	for _, p := range app.Projects() {
+		if p.Err != "" {
+			t.Errorf("a stopped scan left %s with an error: %q", p.Project.Dir, p.Err)
+		}
+	}
+	if !strings.Contains(app.Notice.Peek(), "取消") {
+		t.Errorf("notice = %q, want a canceled-scan message", app.Notice.Peek())
+	}
+}
+
+// lsSpy records which project directories the scan asked about.
+type lsSpy struct {
+	fakeRunner
+	mu   sync.Mutex
+	dirs []string
+}
+
+func (s *lsSpy) LS(_ context.Context, q mise.LSQuery) (map[string][]mise.ToolVersion, error) {
+	if q.Project {
+		s.mu.Lock()
+		s.dirs = append(s.dirs, q.Dir)
+		s.mu.Unlock()
+	}
+	return map[string][]mise.ToolVersion{}, nil
+}
+
+// TestAddingParentKeepsPausedChildPaused pins the pause rule: adding a parent
+// of a paused root folds the child out of the list, but the scan must keep
+// skipping the subtree instead of quietly resuming it.
+func TestAddingParentKeepsPausedChildPaused(t *testing.T) {
+	base := t.TempDir()
+	parent := filepath.Join(base, "code")
+	child := filepath.Join(parent, "huge")
+	for _, d := range []string{child} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d, "mise.toml"), []byte("[tools]\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := newTestApp(t)
+	spy := &lsSpy{}
+	app.SetRunner(spy)
+	app.AddScanDir(child)
+	app.SetScanDirEnabled(child, false)
+	app.AddScanDir(parent)
+	if got := app.ScanDirs(); len(got) != 1 || got[0] != parent {
+		t.Fatalf("roots = %v, want just %s", got, parent)
+	}
+
+	tt := ui.NewTester(func() {
+		ui.Button("scan").OnClick(func() { app.ScanProjects() })
+	}, 400, 300)
+	if err := tt.Click("scan"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, tt, func() bool { return !app.Scanning.Peek() })
+
+	spy.mu.Lock()
+	defer spy.mu.Unlock()
+	for _, dir := range spy.dirs {
+		if strings.HasPrefix(strings.ToLower(dir), strings.ToLower(child)) {
+			t.Errorf("the scan read the paused subtree: %s (asked: %v)", dir, spy.dirs)
+		}
+	}
+}

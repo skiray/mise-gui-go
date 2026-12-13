@@ -58,3 +58,108 @@ func TestValidateStructured(t *testing.T) {
 		t.Error("enabled aliases with no mappings accepted")
 	}
 }
+
+// TestApplyStructuredConfigKeepsAnUnchangedFile pins the no-surprise rule:
+// applying values the file already holds must not touch anything but the env
+// mirror keys the dialog always materializes, and a second apply must be byte
+// for byte identical.
+func TestApplyStructuredConfigKeepsAnUnchangedFile(t *testing.T) {
+	content := "[tools]\nnode = \"22\"\n\n[settings]\n# how long a download may take\nhttp_timeout = \"30s\"\nexperimental = true\n\n[env]\nhttp_proxy = \"http://127.0.0.1:7890\" # local clash\n"
+	rt := ParseRuntimeSettings(content)
+	px := ParseProxySettings(content)
+	if rt.HTTPTimeout != "30s" {
+		t.Fatalf("setup: http_timeout = %q", rt.HTTPTimeout)
+	}
+	got, err := ApplyStructuredConfig(content, rt, px, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The settings section keeps its comment, its key order and its values.
+	want := "[settings]\n# how long a download may take\nhttp_timeout = \"30s\"\nexperimental = true\n"
+	if !strings.Contains(got, want) {
+		t.Errorf("an apply with nothing changed rewrote [settings]:\n%q", got)
+	}
+	if !strings.Contains(got, `http_proxy = "http://127.0.0.1:7890" # local clash`) {
+		t.Errorf("the inline comment on a managed line was lost:\n%q", got)
+	}
+	// The env section materializes the uppercase mirror once; after that the
+	// file is stable.
+	again, err := ApplyStructuredConfig(got, rt, px, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again != got {
+		t.Errorf("a second apply rewrote the file.\nbefore:\n%q\nafter:\n%q", got, again)
+	}
+}
+
+// TestApplyStructuredConfigChangesOnlyTheEditedLine checks that one edit
+// touches one line: the comment above it and the keys around it stay put.
+func TestApplyStructuredConfigChangesOnlyTheEditedLine(t *testing.T) {
+	content := "[settings]\n# how long a download may take\nhttp_timeout = \"30s\"\nexperimental = true\n"
+	rt := RuntimeSettings{HTTPTimeout: "45s"}
+	got, err := ApplyStructuredConfig(content, rt, ProxySettings{}, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "[settings]\n# how long a download may take\nhttp_timeout = \"45s\"\nexperimental = true\n"
+	if got != want {
+		t.Errorf("result:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// TestParseReadsInlineComments keeps a trailing comment from becoming part of
+// the value.
+func TestParseReadsInlineComments(t *testing.T) {
+	rt := ParseRuntimeSettings("[settings]\nhttp_timeout = \"30s\" # half a minute\nhttp_retries = 3 # fast\n")
+	if rt.HTTPTimeout != "30s" {
+		t.Errorf("quoted value with comment = %q", rt.HTTPTimeout)
+	}
+	if rt.HTTPRetries != "3" {
+		t.Errorf("plain value with comment = %q", rt.HTTPRetries)
+	}
+}
+
+// TestApplyStructuredConfigKeepsCRLF pins the line endings: a CRLF config
+// stays CRLF through an apply, including the no-change case.
+func TestApplyStructuredConfigKeepsCRLF(t *testing.T) {
+	content := "[settings]\r\nhttp_timeout = \"30s\"\r\n"
+	rt := ParseRuntimeSettings(content)
+	unchanged, _ := ApplyStructuredConfig(content, rt, ProxySettings{}, false, nil)
+	if unchanged != content {
+		t.Errorf("no-change apply rewrote CRLF:\n%q", unchanged)
+	}
+	changed, _ := ApplyStructuredConfig(content, RuntimeSettings{HTTPTimeout: "60s"}, ProxySettings{}, false, nil)
+	if changed != "[settings]\r\nhttp_timeout = \"60s\"\r\n" {
+		t.Errorf("changed apply lost CRLF:\n%q", changed)
+	}
+}
+
+// TestValidateStructuredChecksDurations keeps a typo out of the config file:
+// mise would fail to parse a non-duration timeout.
+func TestValidateStructuredChecksDurations(t *testing.T) {
+	if err := ValidateStructured(RuntimeSettings{HTTPTimeout: "abc"}, ProxySettings{}, false, nil); err == nil {
+		t.Error("a non-duration timeout was accepted")
+	}
+	if err := ValidateStructured(RuntimeSettings{HTTPTimeout: "a b"}, ProxySettings{}, false, nil); err == nil {
+		t.Error("a timeout with a space was accepted")
+	}
+	for _, ok := range []string{"30", "30s", "500ms", "2m", "1h", ""} {
+		if err := ValidateStructured(RuntimeSettings{HTTPTimeout: ok}, ProxySettings{}, false, nil); err != nil {
+			t.Errorf("timeout %q rejected: %v", ok, err)
+		}
+	}
+}
+
+// TestApplyStructuredConfigKeepsTheAliasBlock checks that enabling Java
+// aliases without editing them leaves an existing block alone.
+func TestApplyStructuredConfigKeepsTheAliasBlock(t *testing.T) {
+	content := "[tool_alias.java.versions]\n21 = \"temurin-21\"\n22 = \"temurin-22\"\n"
+	got, _ := ApplyStructuredConfig(content, RuntimeSettings{}, ProxySettings{}, true, []JavaAlias{
+		{Key: "21", Value: "temurin-21"},
+		{Key: "22", Value: "temurin-22"},
+	})
+	if got != content {
+		t.Errorf("an unchanged alias block was rewritten:\nbefore:\n%q\nafter:\n%q", content, got)
+	}
+}

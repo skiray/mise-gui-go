@@ -130,6 +130,7 @@ func View(app *store.App) {
 	pages.ScanDirRiskDialog(app)
 	pages.StructuredConfigDialog(app)
 	pages.NewToolDialog(app)
+	pages.ClearHistoryDialog(app)
 }
 
 func view(app *store.App) {
@@ -314,13 +315,25 @@ func themeControl(app *store.App) {
 	})
 }
 
-// statusBanner shows a failed read, or how fresh the numbers are.
+// statusBanner shows a failed read, a failed action, or how fresh the numbers
+// are.
 func statusBanner(app *store.App) {
 	ui.Dynamic(func() {
 		if app.MiseMissing.Get() {
 			return
 		}
 		if msg := app.Error.Get(); msg != "" {
+			ui.Row().Style(
+				s.Width(s.Fill), s.Padding(theme.Space3), s.Radius(theme.RadiusButton),
+				s.Background(theme.Panel), s.BorderWidth(1), s.BorderColor(theme.Danger),
+			).Children(func() {
+				ui.Text(msg).Style(s.TextColor(theme.Danger), s.FontSize(theme.SizeBody))
+			})
+			return
+		}
+		// A write action's failure lives in its own signal, so the dashboard's
+		// background reads cannot wipe it after five seconds.
+		if msg := app.ActionError.Get(); msg != "" {
 			ui.Row().Style(
 				s.Width(s.Fill), s.Padding(theme.Space3), s.Radius(theme.RadiusButton),
 				s.Background(theme.Panel), s.BorderWidth(1), s.BorderColor(theme.Danger),

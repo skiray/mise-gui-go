@@ -32,8 +32,9 @@ func seededProjects() []store.ProjectCoverage {
 func TestProjectsPageRendersCards(t *testing.T) {
 	app := store.New()
 	app.WithProjects(seededProjects())
-	app.AddScanDir(`D:\work`)
+	// Before AddScanDir: adding a root saves the settings file immediately.
 	app.SetSettingsPath(t.TempDir() + `/settings.json`)
+	app.AddScanDir(`D:\work`)
 
 	tt := ui.NewTester(func() { Projects(app) }, 1100, 800)
 	for _, want := range []string{"扫描目录", "alpha", "beta", "gamma", "node@20", "java@21", "1 个覆盖", "打开"} {

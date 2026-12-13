@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"mise-gui-go/internal/i18n"
 	"mise-gui-go/internal/mise"
 )
 
@@ -107,10 +108,13 @@ func (a *App) LoadRemote(tool string) {
 	a.Command.Set("")
 	a.ClearAction()
 
+	// Signals are not safe off the UI thread: read everything the goroutine
+	// will need before starting it.
+	prerelease := a.RemotePrerelease.Peek()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		versions, err := runner.RemoteVersions(ctx, tool, a.RemotePrerelease.Peek())
+		versions, err := runner.RemoteVersions(ctx, tool, prerelease)
 		c.Post(func() {
 			if a.remoteID.Load() != id {
 				return
@@ -175,6 +179,8 @@ func (a *App) prepare(label, notice string, after []string, args ...string) {
 	}
 	a.Previewing.Set(true)
 	a.Preview.Set(a.T("tools.previewing"))
+	// The dry run reports in the language that was current when it started.
+	lang := i18n.Lang(a.Lang.Peek())
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -188,10 +194,10 @@ func (a *App) prepare(label, notice string, after []string, args ...string) {
 			}
 		}
 		if err != nil && text == "" {
-			text = a.T("tools.previewFailed", errText(err))
+			text = i18n.T(lang, "tools.previewFailed", errText(err))
 		}
 		if text == "" {
-			text = a.T("tools.previewEmpty")
+			text = i18n.T(lang, "tools.previewEmpty")
 		}
 		c.Post(func() {
 			if a.previewID.Load() != id {
@@ -263,6 +269,7 @@ func (a *App) RunPrepared() {
 	a.clearLog()
 	a.Busy.Set(mise.CommandText(p.args...))
 	a.Error.Set("")
+	a.ActionError.Set("")
 	a.Notice.Set("")
 
 	stream := mise.RunOptions{
@@ -314,7 +321,9 @@ func (a *App) RunPrepared() {
 				if cleaned > 0 {
 					msg += "\n" + a.T("notice.lockCleaned", cleaned)
 				}
-				a.Error.Set(msg)
+				// An action failure goes to its own banner: a background read
+				// must not be able to wipe what the failed command said.
+				a.ActionError.Set(msg)
 				return
 			}
 			a.Notice.Set(p.notice)
@@ -396,15 +405,6 @@ func (a *App) PreviewInstall(tool, version string) {
 	a.StagedTool.Set(tool)
 	a.StagedVersion.Set(version)
 	a.PrepareThen(a.T("notice.install", spec), a.T("notice.installed", spec), nil, "install", spec)
-}
-
-// RunInstall installs a version straight away: Prepare then RunPrepared.
-func (a *App) RunInstall(tool, version string) {
-	if a.Busy.Peek() != "" {
-		return
-	}
-	a.PreviewInstall(tool, version)
-	a.RunPrepared()
 }
 
 // PrepareUseGlobal stages pointing the global config at tool@version.
@@ -511,7 +511,13 @@ func (a *App) PrepareUpgrade(tool string, bump bool) {
 	if bump {
 		args = append(args, "--bump")
 	}
-	a.PrepareThen(a.T(label, tool), a.T(notice, tool), nil, args...)
+	// The "all" keys have no placeholder: handing them the empty tool would
+	// print "%!(EXTRA string=)" in the staged title.
+	if tool != "" {
+		a.PrepareThen(a.T(label, tool), a.T(notice, tool), nil, args...)
+		return
+	}
+	a.PrepareThen(a.T(label), a.T(notice), nil, args...)
 }
 
 // PreparePrune stages removing the versions nothing selects.
@@ -534,7 +540,7 @@ func (a *App) LoadPrunable() {
 		return
 	}
 	a.PruneList.Set(a.T("tools.previewing"))
-
+	empty := a.T("notice.pruneNone")
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
@@ -550,7 +556,7 @@ func (a *App) LoadPrunable() {
 			text = errText(err)
 		}
 		if text == "" {
-			text = a.T("notice.pruneNone")
+			text = empty
 		}
 		c.Post(func() {
 			if a.pruneID.Load() != id {

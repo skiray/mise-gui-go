@@ -266,12 +266,15 @@ func ScanDirRiskDialog(app *store.App) {
 	})
 }
 
-// addScanDir asks for a folder and adds it to the scan roots.
+// addScanDir asks for a folder and adds it to the scan roots. The dialog
+// blocks, so it runs off the main thread and posts its result back; the title
+// is translated before the goroutine, as signals are not for it.
 func addScanDir(app *store.App) {
+	title := app.T("projects.addDirDialog")
 	c := ui.Current()
 	go func() {
 		dirs, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-			Title:     app.T("projects.addDirDialog"),
+			Title:     title,
 			Directory: true,
 		})
 		if err != nil || len(dirs) == 0 {

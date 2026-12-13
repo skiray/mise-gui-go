@@ -38,9 +38,14 @@ func (a *App) RunDiagnostic(kind string) {
 		return
 	}
 	c := ui.Current()
+	// Tag the answer with a request id, as the other async panels do: the
+	// answer of an older, slower diagnostic must not overwrite the pane of
+	// the one the user asked for last.
+	id := a.diagID.Add(1)
 	a.DiagBusy.Set(true)
 	a.DiagCommand.Set(mise.CommandText(args...))
 	a.DiagOutput.Set(a.T("diag.running"))
+	empty := a.T("diag.empty")
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
@@ -59,9 +64,12 @@ func (a *App) RunDiagnostic(kind string) {
 			text += errText(runErr)
 		}
 		if text == "" {
-			text = a.T("diag.empty")
+			text = empty
 		}
 		c.Post(func() {
+			if a.diagID.Load() != id {
+				return
+			}
 			a.DiagBusy.Set(false)
 			a.DiagOutput.Set(text)
 		})

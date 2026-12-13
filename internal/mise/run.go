@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"strings"
 	"sync"
 	"time"
 )
@@ -173,15 +174,51 @@ func (c *Client) Run(ctx context.Context, opts RunOptions, args ...string) (*Res
 	return res, nil
 }
 
+// lineLimit is how much of one output line the reader keeps. A line past it
+// is dropped with a note: stopping the read would stall the child on a full
+// pipe and lose every line behind the big one.
+const lineLimit = 4 * 1024 * 1024
+
 // scanLines copies a pipe into a ring buffer, reporting each line.
 func scanLines(r interface{ Read([]byte) (int, error) }, dst *ring, onLine func(string)) {
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024) // mise can print long lines
-	for sc.Scan() {
-		line := sc.Text()
+	br := bufio.NewReaderSize(r, 64*1024)
+	for {
+		line, ok, dropped := readLine(br)
+		if !ok {
+			return
+		}
+		if dropped {
+			line = fmt.Sprintf("output truncated: a line over %d MB was dropped", lineLimit/(1024*1024))
+		}
 		dst.add(line)
 		if onLine != nil {
 			onLine(line)
+		}
+	}
+}
+
+// readLine reads one line, ending at \n. At EOF with nothing read it reports
+// not ok; a line past lineLimit is thrown away whole, and dropped says so.
+func readLine(br *bufio.Reader) (line string, ok bool, dropped bool) {
+	var b []byte
+	for {
+		chunk, err := br.ReadSlice('\n')
+		switch {
+		case err == bufio.ErrBufferFull:
+			b = append(b, chunk...)
+			if len(b) > lineLimit {
+				// Drop the rest of this line, then keep reading the lines
+				// behind it.
+				for err == bufio.ErrBufferFull {
+					_, err = br.ReadSlice('\n')
+				}
+				return "", true, true
+			}
+		case err != nil && len(chunk) == 0 && len(b) == 0:
+			return "", false, false // clean EOF
+		default:
+			b = append(b, chunk...)
+			return strings.TrimRight(string(b), "\r\n"), true, false
 		}
 	}
 }

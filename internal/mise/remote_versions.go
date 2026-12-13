@@ -45,26 +45,27 @@ func versionTokens(v string) []string {
 }
 
 // SuggestedVersions picks the newest stable version of each major line, up to
-// limit. Rolling versions are skipped unless there is no other version.
+// limit. Rolling versions and prereleases are skipped unless there is no
+// other version at all.
 func SuggestedVersions(all []RemoteVersion, limit int) []RemoteVersion {
 	if limit <= 0 {
 		return nil
 	}
-	stable := make([]RemoteVersion, 0, len(all))
+	plain := make([]RemoteVersion, 0, len(all))
 	for _, v := range all {
-		if !v.Rolling {
-			stable = append(stable, v)
+		if !v.Rolling && !v.IsPrerelease() {
+			plain = append(plain, v)
 		}
 	}
-	if len(stable) == 0 {
-		stable = append(stable, all...)
+	if len(plain) == 0 {
+		plain = append(plain, all...)
 	}
 
 	byMajor := map[string]RemoteVersion{}
-	for _, v := range stable {
+	for _, v := range plain {
 		key := majorKey(v.Version)
 		cur, ok := byMajor[key]
-		if !ok || CompareVersions(v.Version, cur.Version) > 0 {
+		if !ok || CompareVersions(coreVersion(v.Version), coreVersion(cur.Version)) > 0 {
 			byMajor[key] = v
 		}
 	}
@@ -72,21 +73,37 @@ func SuggestedVersions(all []RemoteVersion, limit int) []RemoteVersion {
 	for _, v := range byMajor {
 		out = append(out, v)
 	}
-	sort.Slice(out, func(i, j int) bool { return CompareVersions(out[i].Version, out[j].Version) > 0 })
+	sort.Slice(out, func(i, j int) bool {
+		return CompareVersions(coreVersion(out[i].Version), coreVersion(out[j].Version)) > 0
+	})
 	if len(out) > limit {
 		out = out[:limit]
 	}
 	return out
 }
 
+// majorKey is the major line a version belongs to: the first run of digits,
+// wherever it starts. "21.0.5", "temurin-21.0.5" and "8u442" are majors 21,
+// 21 and 8; a version without digits groups under itself.
 func majorKey(v string) string {
-	for i, r := range v {
-		if r < '0' || r > '9' {
+	core := coreVersion(v)
+	for i := 0; i < len(core); i++ {
+		if core[i] < '0' || core[i] > '9' {
 			if i == 0 {
-				return v
+				return core
 			}
-			return v[:i]
+			return core[:i]
 		}
+	}
+	return core
+}
+
+// coreVersion strips a distribution prefix ("temurin-", "zulu-jre-javafx-")
+// from a version, so versions of one major line compare by their numbers
+// rather than by whose distribution name sorts last.
+func coreVersion(v string) string {
+	if i := strings.IndexFunc(v, func(r rune) bool { return r >= '0' && r <= '9' }); i > 0 {
+		return v[i:]
 	}
 	return v
 }

@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -117,8 +118,10 @@ func TestScanStopsAtMaxFiles(t *testing.T) {
 	var last Progress
 	got, err := Scan(context.Background(), []string{root}, Limits{MaxDepth: 6, MaxFiles: 10},
 		func(p Progress) { last = p })
-	if err != nil {
-		t.Fatalf("Scan: %v", err)
+	// The limit is reported, not silent: the caller can say the results may
+	// be incomplete.
+	if !errors.Is(err, ErrLimitReached) {
+		t.Fatalf("Scan err = %v, want ErrLimitReached", err)
 	}
 	// The limit may cut the walk before the config is reached; what matters is
 	// that it stops instead of walking everything.
@@ -126,6 +129,49 @@ func TestScanStopsAtMaxFiles(t *testing.T) {
 		t.Errorf("visited %d directories after a 10-file limit", last.Visited)
 	}
 	t.Logf("projects after limit: %v", dirs(got))
+}
+
+// TestScanSkipsPausedSubtrees keeps a paused root paused: adding a parent of
+// it must not quietly resume the walk into it.
+func TestScanSkipsPausedSubtrees(t *testing.T) {
+	files := map[string]string{
+		"code/huge/mise.toml":  `[tools]`,
+		"code/plain/mise.toml": `[tools]`,
+	}
+	root := tree(t, files)
+	paused := filepath.Join(root, "code", "huge")
+
+	got, err := Scan(context.Background(), []string{root},
+		Limits{MaxDepth: 6, MaxFiles: 5000, Skip: []string{paused}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range got {
+		if p.Dir == paused {
+			t.Errorf("the scan entered the skipped subtree %s", p.Dir)
+		}
+	}
+	if len(got) != 1 || got[0].Name != "plain" {
+		t.Fatalf("projects = %v, want just code/plain", dirs(got))
+	}
+}
+
+// TestScanNeedsTOMLInConfD keeps an unrelated directory named conf.d from
+// making its parent a project.
+func TestScanNeedsTOMLInConfD(t *testing.T) {
+	files := map[string]string{
+		"with/conf.d/base.toml": `[tools]`,
+		"empty/conf.d/notes.md": "not a config",
+	}
+	root := tree(t, files)
+
+	got, err := Scan(context.Background(), []string{root}, Limits{MaxDepth: 6, MaxFiles: 5000}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Name != "with" {
+		t.Fatalf("projects = %v, want just with/ (a conf.d without TOML marks nothing)", dirs(got))
+	}
 }
 
 func TestScanHonoursCancel(t *testing.T) {

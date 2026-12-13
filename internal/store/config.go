@@ -3,6 +3,7 @@ package store
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui/editor"
@@ -41,7 +42,11 @@ func GlobalConfigPath() string {
 // ConfigTargets lists the global config and every project config the scan
 // found that mise can edit as TOML. .tool-versions is left alone: it is not
 // TOML, and the page would corrupt it.
+//
+// It reads the targets revision, so the list re-runs after a save creates a
+// file and its "未创建" badge does not outlive the file it described.
 func (a *App) ConfigTargets() []ConfigTarget {
+	_ = a.configTargetsRev.Get()
 	out := []ConfigTarget{}
 	if p := GlobalConfigPath(); p != "" {
 		out = append(out, ConfigTarget{Path: p, Label: a.T("config.global"), Exists: fileExists(p)})
@@ -123,12 +128,21 @@ func (a *App) Editor() *editor.State {
 }
 
 // EditorText is the text in the editor right now.
+//
+// It goes through WriteTo, not String: the buffer keeps every line as \n and
+// remembers the ending the file had, so String reads a CRLF file back as LF
+// and a save would rewrite every line ending. WriteTo writes each line with
+// its own ending again, which is what the diff and the save must compare.
 func (a *App) EditorText() string {
 	st := a.Editor()
 	if st == nil {
 		return ""
 	}
-	return st.Buffer.String()
+	var b strings.Builder
+	if _, err := st.Buffer.WriteTo(&b); err != nil {
+		return st.Buffer.String()
+	}
+	return b.String()
 }
 
 // EditorDirty reports whether the buffer differs from what was loaded.
@@ -191,6 +205,8 @@ func (a *App) ConfirmSave() error {
 	a.ConfigDiff.Set("")
 	a.Notice.Set(a.T("notice.saved", filepath.Base(path)))
 	a.record("config", path, "", "", nil, nil, 0)
+	// The file now exists: the config list's badge has to re-check.
+	a.configTargetsRev.Set(a.configTargetsRev.Peek() + 1)
 	return nil
 }
 

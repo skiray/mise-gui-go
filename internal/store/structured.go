@@ -42,7 +42,7 @@ func (a *App) ResetStructuredAliases() {
 // sections in the editor buffer, and stages the normal save diff.
 func (a *App) ApplyStructuredSettings() error {
 	if !a.IsGlobalConfig() {
-		err := errors.New("结构化设置只支持全局配置")
+		err := errors.New(a.T("config.structuredGlobalOnly"))
 		a.StructuredError.Set(err.Error())
 		return err
 	}
@@ -71,7 +71,7 @@ func (a *App) ApplyStructuredSettings() error {
 	}
 	st := a.Editor()
 	if st == nil {
-		err := errors.New("没有打开的配置文件")
+		err := errors.New(a.T("config.structuredNoEditor"))
 		a.StructuredError.Set(err.Error())
 		return err
 	}

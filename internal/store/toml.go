@@ -35,6 +35,11 @@ type JavaAlias struct {
 
 var aliasLine = regexp.MustCompile(`^\s*([A-Za-z0-9._-]+)\s*=\s*(.*)$`)
 
+// durationValue matches what mise accepts for its timeout settings: a number,
+// optionally with a unit. Anything else would reach the config file and make
+// mise fail to parse it.
+var durationValue = regexp.MustCompile(`^[0-9]+(?:us|ms|s|m|h)?$`)
+
 // ParseRuntimeSettings reads the five controlled keys from [settings].
 func ParseRuntimeSettings(content string) RuntimeSettings {
 	v := parseSectionValues(content, "settings")
@@ -60,17 +65,18 @@ func ParseProxySettings(content string) ProxySettings {
 
 // ParseJavaAliases reports whether the section exists and returns its lines.
 func ParseJavaAliases(content string) (bool, []JavaAlias) {
-	body := sectionBody(content, "tool_alias.java.versions")
-	if body == "" {
+	lines, _, _ := splitConfigLines(content)
+	start, end := sectionRange(lines, "tool_alias.java.versions")
+	if start < 0 {
 		return false, nil
 	}
 	var out []JavaAlias
-	for _, line := range strings.Split(body, "\n") {
+	for _, line := range lines[start+1 : end] {
 		m := aliasLine.FindStringSubmatch(line)
 		if len(m) != 3 {
 			continue
 		}
-		out = append(out, JavaAlias{Key: m[1], Value: unquote(strings.TrimSpace(m[2]))})
+		out = append(out, JavaAlias{Key: m[1], Value: tomlScalar(m[2])})
 	}
 	return true, out
 }
@@ -104,18 +110,19 @@ func DefaultJavaAliases() []JavaAlias {
 	}
 }
 
-// ApplyStructuredConfig rewrites only the controlled sections, leaving every
-// other key and section in the file untouched.
+// ApplyStructuredConfig rewrites only the controlled keys, leaving every other
+// key, comment and line ending in the file untouched. Applying values that
+// already match the file returns it byte for byte.
 func ApplyStructuredConfig(content string, rt RuntimeSettings, px ProxySettings, javaEnabled bool, aliases []JavaAlias) (string, error) {
-	updates := map[string]*string{
+	lines, crlf, finalNewline := splitConfigLines(content)
+	lines = updateSectionLines(lines, "settings", map[string]*string{
 		"http_timeout":                  optional(quoteProxy(rt.HTTPTimeout)),
 		"fetch_remote_versions_timeout": optional(quoteProxy(rt.FetchTimeout)),
 		"http_retries":                  optional(rt.HTTPRetries),
 		"offline":                       optional(rt.Offline),
 		"terminal_progress":             optional(rt.TerminalProgress),
-	}
-	content = rewriteSection(content, "settings", updates, false)
-	content = rewriteSection(content, "env", map[string]*string{
+	})
+	lines = updateSectionLines(lines, "env", map[string]*string{
 		"http_proxy":  optional(quoteProxy(px.HTTP)),
 		"HTTP_PROXY":  optional(quoteProxy(px.HTTP)),
 		"https_proxy": optional(quoteProxy(px.HTTPS)),
@@ -124,18 +131,20 @@ func ApplyStructuredConfig(content string, rt RuntimeSettings, px ProxySettings,
 		"ALL_PROXY":   optional(quoteProxy(px.All)),
 		"no_proxy":    optional(quoteProxy(px.No)),
 		"NO_PROXY":    optional(quoteProxy(px.No)),
-	}, false)
-	if javaEnabled {
-		body := ""
-		for _, a := range aliases {
-			body += a.Key + " = " + tomlQuote(a.Value) + "\n"
+	})
+	if javaEnabled && !aliasesMatch(lines, aliases) {
+		lines = removeSectionLines(lines, "tool_alias.java.versions")
+		if len(lines) > 0 && lines[len(lines)-1] != "" {
+			lines = append(lines, "")
 		}
-		content = rewriteSection(content, "tool_alias.java.versions", nil, true)
-		content = appendSection(content, "tool_alias.java.versions", body)
-	} else {
-		content = rewriteSection(content, "tool_alias.java.versions", nil, true)
+		lines = append(lines, "[tool_alias.java.versions]")
+		for _, a := range aliases {
+			lines = append(lines, a.Key+" = "+tomlQuote(a.Value))
+		}
+	} else if !javaEnabled {
+		lines = removeSectionLines(lines, "tool_alias.java.versions")
 	}
-	return strings.TrimRight(content, "\n") + "\n", nil
+	return joinConfigLines(lines, crlf, finalNewline), nil
 }
 
 // ValidateStructured checks the fields before anything reaches the editor.
@@ -144,8 +153,8 @@ func ValidateStructured(rt RuntimeSettings, px ProxySettings, javaEnabled bool, 
 		"http_timeout":                  rt.HTTPTimeout,
 		"fetch_remote_versions_timeout": rt.FetchTimeout,
 	} {
-		if value != "" && strings.ContainsAny(value, " \t\r\n") {
-			return fmt.Errorf("%s 不能包含空白字符", name)
+		if value != "" && !durationValue.MatchString(value) {
+			return fmt.Errorf("%s 需要时长格式，例如 30s", name)
 		}
 	}
 	if rt.HTTPRetries != "" {
@@ -229,26 +238,76 @@ func quoteProxy(value string) string {
 	return tomlQuote(value)
 }
 
+// splitConfigLines splits content into lines without their endings, and
+// reports the ending style so a join can put it back: a CRLF file must stay
+// CRLF, even when only one key changes.
+func splitConfigLines(content string) (lines []string, crlf bool, finalNewline bool) {
+	crlf = strings.Contains(content, "\r\n")
+	finalNewline = strings.HasSuffix(content, "\n")
+	content = strings.ReplaceAll(content, "\r\n", "\n")
+	content = strings.TrimSuffix(content, "\n")
+	if content == "" {
+		return nil, crlf, finalNewline
+	}
+	return strings.Split(content, "\n"), crlf, finalNewline
+}
+
+func joinConfigLines(lines []string, crlf, finalNewline bool) string {
+	eol := "\n"
+	if crlf {
+		eol = "\r\n"
+	}
+	body := strings.Join(lines, eol)
+	if finalNewline && body != "" {
+		body += eol
+	}
+	return body
+}
+
+// tomlScalar reads the value half of one key = value line: it strips a
+// trailing comment (a # outside quotes) and unquotes what remains, so
+// `http_timeout = "30s" # half a minute` reads as 30s rather than a string
+// with a comment mark in it.
+func tomlScalar(raw string) string {
+	raw = strings.TrimSpace(raw)
+	inQuote, escape := false, false
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if escape {
+			escape = false
+			continue
+		}
+		switch c {
+		case '\\':
+			if inQuote {
+				escape = true
+			}
+		case '"':
+			inQuote = !inQuote
+		case '#':
+			if !inQuote {
+				return unquote(strings.TrimSpace(raw[:i]))
+			}
+		}
+	}
+	return unquote(raw)
+}
+
 func parseSectionValues(content, section string) map[string]string {
 	out := map[string]string{}
-	body := sectionBody(content, section)
-	for _, line := range strings.Split(body, "\n") {
+	lines, _, _ := splitConfigLines(content)
+	start, end := sectionRange(lines, section)
+	if start < 0 {
+		return out
+	}
+	for _, line := range lines[start+1 : end] {
 		m := aliasLine.FindStringSubmatch(line)
 		if len(m) != 3 {
 			continue
 		}
-		out[m[1]] = unquote(strings.TrimSpace(m[2]))
+		out[m[1]] = tomlScalar(m[2])
 	}
 	return out
-}
-
-func sectionBody(content, section string) string {
-	lines := strings.Split(content, "\n")
-	start, end := sectionRange(lines, section)
-	if start < 0 {
-		return ""
-	}
-	return strings.Join(lines[start+1:end], "\n")
 }
 
 func sectionRange(lines []string, section string) (int, int) {
@@ -271,60 +330,105 @@ func sectionRange(lines []string, section string) (int, int) {
 	return -1, -1
 }
 
-// rewriteSection replaces/removes the given keys. When remove is true, the
-// whole section is deleted first (used by the Java alias block).
-func rewriteSection(content, section string, updates map[string]*string, remove bool) string {
-	lines := strings.Split(strings.TrimRight(content, "\n"), "\n")
+// updateSectionLines rewrites the managed keys of one section in place. A
+// line the dialog manages is replaced only when its value really changes, so
+// comments, ordering and untouched keys keep their place; a managed key the
+// section lacks is appended at the section's end, and a nil value removes the
+// line.
+func updateSectionLines(lines []string, section string, updates map[string]*string) []string {
 	start, end := sectionRange(lines, section)
 	if start < 0 {
-		if remove || !hasUpdate(updates) {
-			return content
+		if !hasUpdate(updates) {
+			return lines
 		}
-		var b strings.Builder
-		b.WriteString(content)
-		if !strings.HasSuffix(b.String(), "\n") {
-			b.WriteString("\n")
+		out := append([]string{}, lines...)
+		if len(out) > 0 && out[len(out)-1] != "" {
+			out = append(out, "")
 		}
-		b.WriteString("[" + section + "]\n")
+		out = append(out, "["+section+"]")
 		for key, value := range updates {
 			if value != nil {
-				b.WriteString(key + " = " + *value + "\n")
+				out = append(out, key+" = "+*value)
 			}
 		}
-		return b.String()
-	}
-	if remove {
-		lines = append(lines[:start], lines[end:]...)
-		return strings.Join(lines, "\n") + "\n"
+		return out
 	}
 	body := lines[start+1 : end]
-	kept := make([]string, 0, len(body))
+	managed := map[string]bool{}
+	for key := range updates {
+		managed[key] = true
+	}
+	kept := make([]string, 0, len(body)+len(updates))
+	written := map[string]bool{}
 	for _, line := range body {
 		m := aliasLine.FindStringSubmatch(line)
-		if len(m) == 3 {
-			if _, ok := updates[m[1]]; ok {
-				continue
-			}
+		if len(m) != 3 || !managed[m[1]] {
+			kept = append(kept, line) // comments and unmanaged keys stay put
+			continue
 		}
-		kept = append(kept, line)
+		if written[m[1]] {
+			continue // a repeated key: the appended write below is the last word
+		}
+		written[m[1]] = true
+		value := updates[m[1]]
+		if value == nil {
+			continue // the dialog cleared this key
+		}
+		if tomlScalar(m[2]) == unquote(*value) {
+			kept = append(kept, line) // unchanged: keep the line, comment and all
+			continue
+		}
+		kept = append(kept, m[1]+" = "+*value)
 	}
 	for key, value := range updates {
-		if value != nil {
+		if value != nil && !written[key] {
 			kept = append(kept, key+" = "+*value)
 		}
 	}
 	out := append([]string{}, lines[:start+1]...)
 	out = append(out, kept...)
 	out = append(out, lines[end:]...)
-	return strings.Join(out, "\n") + "\n"
+	return out
 }
 
-func appendSection(content, section, body string) string {
-	content = strings.TrimRight(content, "\n")
-	if content != "" {
-		content += "\n\n"
+// removeSectionLines deletes the whole section, with the blank line above it
+// when the section runs to the end of the file.
+func removeSectionLines(lines []string, section string) []string {
+	start, end := sectionRange(lines, section)
+	if start < 0 {
+		return lines
 	}
-	return content + "[" + section + "]\n" + body
+	if start > 0 && lines[start-1] == "" && end >= len(lines) {
+		start--
+	}
+	return append(lines[:start:start], lines[end:]...)
+}
+
+// aliasesMatch reports whether the section already holds exactly these
+// aliases, so enabling the dialog's Java block without editing it does not
+// rewrite the file.
+func aliasesMatch(lines []string, aliases []JavaAlias) bool {
+	start, end := sectionRange(lines, "tool_alias.java.versions")
+	if start < 0 {
+		return false
+	}
+	current := map[string]string{}
+	for _, line := range lines[start+1 : end] {
+		m := aliasLine.FindStringSubmatch(line)
+		if len(m) != 3 {
+			return false // a line we cannot read: regenerate to be safe
+		}
+		current[m[1]] = tomlScalar(m[2])
+	}
+	if len(current) != len(aliases) {
+		return false
+	}
+	for _, a := range aliases {
+		if current[a.Key] != a.Value {
+			return false
+		}
+	}
+	return true
 }
 
 func tomlQuote(value string) string {

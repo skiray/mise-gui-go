@@ -72,7 +72,10 @@ type App struct {
 	// while the window is still filling.
 	Loaded *ui.Signal[bool]
 	// Error is the message of the last failed read; "" when it succeeded.
-	Error *ui.Signal[string]
+	// ActionError is the message of the last failed write action, kept apart
+	// so a background read cannot wipe what a failed install said.
+	Error       *ui.Signal[string]
+	ActionError *ui.Signal[string]
 	// CheckedAt is when the last read finished.
 	CheckedAt *ui.Signal[string]
 	// Notice is a short message for the user, such as a placeholder action.
@@ -154,6 +157,9 @@ type App struct {
 	ConfigPath    *ui.Signal[string]
 	ConfigDiff    *ui.Signal[string]
 	ConfigPending *ui.Signal[bool]
+	// ClearHistoryPending asks the settings page's dialog to confirm before
+	// the operation record is emptied.
+	ClearHistoryPending *ui.Signal[bool]
 
 	// Structured settings dialog (global config only).
 	StructuredOpen             *ui.Signal[bool]
@@ -211,6 +217,11 @@ type App struct {
 	remoteID  atomic.Uint64
 	pruneID   atomic.Uint64
 	newToolID atomic.Uint64
+	diagID    atomic.Uint64
+
+	// quietRefresh marks the background poll's read in flight, so two ticks
+	// never read at once and a quiet read never overlaps itself.
+	quietRefresh atomic.Bool
 
 	newToolRemote []mise.RemoteVersion
 	newToolRev    *ui.Signal[int]
@@ -234,6 +245,9 @@ type App struct {
 	editorPath     string
 	editorMod      time.Time
 	configRev      *ui.Signal[int]
+	// configTargetsRev bumps when a write changes what exists on disk, so the
+	// config page's file list re-checks its badges.
+	configTargetsRev *ui.Signal[int]
 
 	projectSig  string
 	autoRefresh sync.Once
@@ -334,6 +348,7 @@ func New() *App {
 		Loading:                    ui.NewSignal(false),
 		Loaded:                     ui.NewSignal(false),
 		Error:                      ui.NewSignal(""),
+		ActionError:                ui.NewSignal(""),
 		CheckedAt:                  ui.NewSignal(""),
 		Notice:                     ui.NewSignal(""),
 		RemoteTools:                ui.NewSignal(""),
@@ -377,6 +392,7 @@ func New() *App {
 		ConfigPath:                 ui.NewSignal(""),
 		ConfigDiff:                 ui.NewSignal(""),
 		ConfigPending:              ui.NewSignal(false),
+		ClearHistoryPending:        ui.NewSignal(false),
 		StructuredOpen:             ui.NewSignal(false),
 		StructuredHTTPTimeout:      ui.NewSignal(""),
 		StructuredFetchTimeout:     ui.NewSignal(""),
@@ -391,6 +407,7 @@ func New() *App {
 		StructuredAliases:          ui.NewSignal(""),
 		StructuredError:            ui.NewSignal(""),
 		configRev:                  ui.NewSignal(0),
+		configTargetsRev:           ui.NewSignal(0),
 		Theme:                      ui.NewSignal(ThemeSystem),
 		Lang:                       ui.NewSignal("zh"),
 		Scanning:                   ui.NewSignal(false),
@@ -485,13 +502,24 @@ func (a *App) setTools(tools []Tool) {
 
 // Load starts a read of mise's state. Call it from the main thread: the
 // context is taken here and only posted to from the goroutine.
-func (a *App) Load() {
+func (a *App) Load() { a.load(false) }
+
+// load is Load, or the dashboard's background poll when quiet is set. A quiet
+// read does not touch the loading state, so the header does not flash
+// "刷新中…" every five seconds: the numbers simply move when they move.
+func (a *App) load(quiet bool) {
 	if a.Loading.Peek() {
+		return
+	}
+	if quiet && !a.quietRefresh.CompareAndSwap(false, true) {
 		return
 	}
 	c := ui.Current()
 	runner, err := a.run()
 	if err != nil {
+		if quiet {
+			a.quietRefresh.Store(false)
+		}
 		c.Post(func() {
 			a.Error.Set(a.T("notice.notFound"))
 			a.MiseMissing.Set(true)
@@ -500,21 +528,28 @@ func (a *App) Load() {
 		return
 	}
 	c.Post(func() { a.MiseMissing.Set(false) })
-	// Post rather than Set: the view may still be building when Load is
-	// called from its body, and a signal write belongs after the frame.
-	c.Post(func() {
-		a.Loading.Set(true)
-		a.Copied.Set(false)
-	})
+	if !quiet {
+		// Post rather than Set: the view may still be building when Load is
+		// called from its body, and a signal write belongs after the frame.
+		c.Post(func() {
+			a.Loading.Set(true)
+			a.Copied.Set(false)
+		})
+	}
 
 	go func() {
+		if quiet {
+			defer a.quietRefresh.Store(false)
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
 
 		snapshot := a.read(ctx, runner)
 		c.Post(func() {
 			a.apply(snapshot)
-			a.Loading.Set(false)
+			if !quiet {
+				a.Loading.Set(false)
+			}
 		})
 	}()
 }

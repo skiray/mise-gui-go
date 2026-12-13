@@ -154,14 +154,28 @@ func (a *App) saveHistory() error {
 	return writeFile(p, b, 0o644)
 }
 
-// ClearHistory empties the list and the file, as the settings page offers.
+// ClearHistory empties the list and the file. The settings page asks for
+// confirmation first (AskClearHistory); this is the confirmation's yes.
 func (a *App) ClearHistory() {
+	a.ClearHistoryPending.Set(false)
+	a.clearHistory()
+}
+
+// clearHistory does the emptying behind the confirmation.
+func (a *App) clearHistory() {
 	a.mu.Lock()
 	a.history = nil
 	a.mu.Unlock()
 	a.historyRev.Set(a.historyRev.Peek() + 1)
 	_ = a.saveHistory()
 }
+
+// AskClearHistory opens the confirmation dialog: one click should not be able
+// to erase the whole operation record outright.
+func (a *App) AskClearHistory() { a.ClearHistoryPending.Set(true) }
+
+// CancelClearHistory drops the confirmation without clearing anything.
+func (a *App) CancelClearHistory() { a.ClearHistoryPending.Set(false) }
 
 // snippet keeps the first three non-empty lines for a one-glance preview.
 func snippet(text string) string {

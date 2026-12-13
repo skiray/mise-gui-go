@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -192,7 +194,11 @@ func (a *App) ScanProjects() {
 			cancel()
 		}()
 
-		projects, err := project.Scan(ctx, roots, project.DefaultLimits(), func(p project.Progress) {
+		limits := project.DefaultLimits()
+		// A paused root must stay out even when a parent of it is a root:
+		// adding the parent must not quietly resume the paused child.
+		limits.Skip = a.disabledDirs()
+		projects, err := project.Scan(ctx, roots, limits, func(p project.Progress) {
 			visited := p.Visited
 			c.Post(func() {
 				// Total stays 0 while walking: the number of projects is not
@@ -201,7 +207,8 @@ func (a *App) ScanProjects() {
 				a.ScanTotal.Set(0)
 			})
 		})
-		if err != nil {
+		limited := errors.Is(err, project.ErrLimitReached) && len(projects) > 0
+		if err != nil && !limited {
 			c.Post(func() {
 				a.Scanning.Set(false)
 				a.Error.Set(a.T("notice.scanCanceled"))
@@ -216,14 +223,37 @@ func (a *App) ScanProjects() {
 		})
 		coverage := a.readCoverage(ctx, runner, projects, global, c)
 
+		// Read the cancellation here, on this goroutine, before its deferred
+		// cancel() runs: on the UI thread the flag would already be set for
+		// every finished scan. The card errors are a second look, for a stop
+		// that lands between readCoverage returning and the flag read.
+		stopped := ctx.Err() != nil
+		if !stopped {
+			for _, pc := range coverage {
+				if pc.Err != "" && strings.Contains(pc.Err, context.Canceled.Error()) {
+					stopped = true
+					break
+				}
+			}
+		}
+
 		c.Post(func() {
+			a.Scanning.Set(false)
+			if stopped {
+				// A stop during the coverage phase arrives as an error on
+				// every card; keep the cards that were shown instead of
+				// replacing them with a wall of "context canceled".
+				a.Notice.Set(a.T("notice.scanCanceled"))
+				return
+			}
 			a.mu.Lock()
 			a.projects = coverage
 			a.refreshProjectSignatureLocked(coverage)
 			a.mu.Unlock()
 			a.projectsRev.Set(a.projectsRev.Peek() + 1)
-			a.Scanning.Set(false)
-			if len(coverage) == 0 {
+			if limited {
+				a.Notice.Set(a.T("notice.scanLimited"))
+			} else if len(coverage) == 0 {
 				a.Notice.Set(a.T("notice.scanNone"))
 			} else {
 				a.Notice.Set("")

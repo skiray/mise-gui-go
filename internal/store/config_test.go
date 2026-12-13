@@ -224,3 +224,67 @@ func TestConfigSaveWithoutOpen(t *testing.T) {
 }
 
 var _ = ui.NewSignal[int] // keep the ui import used if signals move out
+
+// TestOpenPreviewAndSaveKeepsCRLF pins the line-ending behavior: an untouched
+// CRLF file must not stage a write, a one-line edit must show one changed
+// line, and a save must keep the file's CRLF endings instead of rewriting
+// every line as LF.
+func TestOpenPreviewAndSaveKeepsCRLF(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "mise.toml")
+	if err := os.WriteFile(path, []byte("[tools]\r\nnode = \"22\"\r\npython = \"3.13\"\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	app := New()
+	app.SetSettingsPath(filepath.Join(dir, "settings.json"))
+	if err := app.OpenConfig(path); err != nil {
+		t.Fatal(err)
+	}
+
+	// Saving without typing anything must not stage a write.
+	if err := app.PreviewSave(); err != nil {
+		t.Fatal(err)
+	}
+	if app.ConfigPending.Peek() {
+		t.Errorf("an untouched CRLF file staged a write; diff:\n%s", app.ConfigDiff.Peek())
+	}
+	app.CancelSave()
+
+	// Changing one line shows one removed and one added line.
+	st := app.Editor()
+	text := app.EditorText()
+	at := strings.Index(text, "3.13")
+	if at < 0 {
+		t.Fatalf("editor text = %q", text)
+	}
+	st.Buffer.Edit(editor.Edit{Start: at, End: at + len("3.13"), Text: "3.14"})
+	if err := app.PreviewSave(); err != nil {
+		t.Fatal(err)
+	}
+	removed, added := 0, 0
+	for _, line := range strings.Split(strings.TrimRight(app.ConfigDiff.Peek(), "\n"), "\n") {
+		switch {
+		case strings.HasPrefix(line, "- "):
+			removed++
+		case strings.HasPrefix(line, "+ "):
+			added++
+		}
+	}
+	if removed != 1 || added != 1 {
+		t.Errorf("a one-line edit produced %d removed / %d added lines:\n%s", removed, added, app.ConfigDiff.Peek())
+	}
+
+	if err := app.ConfirmSave(); err != nil {
+		t.Fatal(err)
+	}
+	onDisk, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(onDisk), "\r\n") {
+		t.Errorf("saving converted the file's CRLF endings to LF: %q", onDisk)
+	}
+	if !strings.Contains(string(onDisk), "3.14") {
+		t.Errorf("the edit did not survive the save: %q", onDisk)
+	}
+}

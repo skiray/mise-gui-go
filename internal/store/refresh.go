@@ -30,7 +30,9 @@ func (a *App) AutoRefresh() {
 	switch a.Page.Peek() {
 	case PageDashboard:
 		if !a.Loading.Peek() && !a.MiseMissing.Peek() {
-			a.Load()
+			// Quiet: polling must not flash the header's 刷新中 every five
+			// seconds, nor wipe the error a failed action left.
+			a.load(true)
 		}
 	case PageProjects:
 		a.refreshProjectsIfChanged()

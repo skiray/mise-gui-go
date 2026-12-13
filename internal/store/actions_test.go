@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +13,16 @@ import (
 	"mise-gui-go/internal/mise"
 	"mise-gui-go/internal/project"
 )
+
+// newTestApp returns an app whose settings and history live in a temporary
+// directory, so running an action in a test never writes the user's real
+// %APPDATA%\mise-gui files.
+func newTestApp(t *testing.T) *App {
+	t.Helper()
+	app := New()
+	app.SetSettingsPath(filepath.Join(t.TempDir(), "settings.json"))
+	return app
+}
 
 // fakeRunner stands in for mise so the write flow can be tested without
 // downloads: it records the commands and replays canned versions and output.
@@ -197,7 +208,7 @@ func TestClearActionDropsPickedVersion(t *testing.T) {
 }
 
 func TestRunInstallStreamsAndReloads(t *testing.T) {
-	app := New()
+	app := newTestApp(t)
 	fake := &fakeRunner{
 		stream: []string{"downloading node", "extracting", "done"},
 		lsResult: map[string][]mise.ToolVersion{
@@ -207,7 +218,10 @@ func TestRunInstallStreamsAndReloads(t *testing.T) {
 	app.SetRunner(fake)
 
 	tt := ui.NewTester(func() {
-		ui.Button("install").OnClick(func() { app.RunInstall("node", "22.24.0") })
+		ui.Button("install").OnClick(func() {
+			app.PreviewInstall("node", "22.24.0")
+			app.RunPrepared()
+		})
 	}, 400, 300)
 
 	if err := tt.Click("install"); err != nil {
@@ -260,18 +274,21 @@ func TestRunInstallStreamsAndReloads(t *testing.T) {
 }
 
 func TestRunInstallReportsFailure(t *testing.T) {
-	app := New()
+	app := newTestApp(t)
 	app.SetRunner(&fakeRunner{err: &mise.MiseError{Args: []string{"install"}, Stderr: "network unreachable", ExitCode: 1}})
 
 	tt := ui.NewTester(func() {
-		ui.Button("install").OnClick(func() { app.RunInstall("node", "22.24.0") })
+		ui.Button("install").OnClick(func() {
+			app.PreviewInstall("node", "22.24.0")
+			app.RunPrepared()
+		})
 	}, 400, 300)
 
 	if err := tt.Click("install"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, tt, func() bool { return app.Busy.Peek() == "" && app.Error.Peek() != "" })
-	if got := app.Error.Peek(); !strings.Contains(got, "network unreachable") {
+	waitFor(t, tt, func() bool { return app.Busy.Peek() == "" && app.ActionError.Peek() != "" })
+	if got := app.ActionError.Peek(); !strings.Contains(got, "network unreachable") {
 		t.Errorf("error = %q, want mise's stderr", got)
 	}
 }
@@ -294,12 +311,15 @@ func (b *blockingRunner) Run(ctx context.Context, opts mise.RunOptions, args ...
 }
 
 func TestCancelStopsRunningAction(t *testing.T) {
-	app := New()
+	app := newTestApp(t)
 	runner := &blockingRunner{started: make(chan struct{})}
 	app.SetRunner(runner)
 
 	tt := ui.NewTester(func() {
-		ui.Button("install").OnClick(func() { app.RunInstall("node", "22.24.0") })
+		ui.Button("install").OnClick(func() {
+			app.PreviewInstall("node", "22.24.0")
+			app.RunPrepared()
+		})
 		ui.Button("stop").OnClick(func() { app.Cancel() })
 	}, 400, 300)
 
@@ -313,13 +333,13 @@ func TestCancelStopsRunningAction(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, tt, func() bool { return app.Busy.Peek() == "" })
-	if got := app.Error.Peek(); !strings.Contains(got, "cancel") {
+	if got := app.ActionError.Peek(); !strings.Contains(got, "cancel") {
 		t.Errorf("error = %q, want a canceled message", got)
 	}
 }
 
 func TestPrepareTrustStagesAndRescans(t *testing.T) {
-	app := New()
+	app := newTestApp(t)
 	fake := &fakeRunner{}
 	app.SetRunner(fake)
 	app.WithProjects([]ProjectCoverage{{
@@ -376,7 +396,7 @@ func TestPrepareMiseUpdateStagesSelfUpdate(t *testing.T) {
 }
 
 func TestPrepareUninstallToolStagesAllAndConfigRemoval(t *testing.T) {
-	app := New()
+	app := newTestApp(t)
 	fake := &fakeRunner{}
 	app.SetRunner(fake)
 	tt := ui.NewTester(func() {
@@ -421,7 +441,7 @@ func TestAppUpdateDisabledIsReported(t *testing.T) {
 }
 
 func TestRunFailureHintsBuildTools(t *testing.T) {
-	app := New()
+	app := newTestApp(t)
 	fake := &fakeRunner{
 		result: &mise.Result{Stderr: []string{"Failed to compile Redis. `cc` not found on PATH"}},
 		err:    &mise.MiseError{Args: []string{"install", "redis@8.6.2"}, Stderr: "build failed", ExitCode: 1},
@@ -438,9 +458,9 @@ func TestRunFailureHintsBuildTools(t *testing.T) {
 	if err := tt.Click("run"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, tt, func() bool { return app.Busy.Peek() == "" && app.Error.Peek() != "" })
-	if !strings.Contains(app.Error.Peek(), "C 编译器") {
-		t.Errorf("error lacks build-tools hint: %q", app.Error.Peek())
+	waitFor(t, tt, func() bool { return app.Busy.Peek() == "" && app.ActionError.Peek() != "" })
+	if !strings.Contains(app.ActionError.Peek(), "C 编译器") {
+		t.Errorf("error lacks build-tools hint: %q", app.ActionError.Peek())
 	}
 }
 
@@ -473,7 +493,7 @@ func TestPrepareUseGlobalStagesCommand(t *testing.T) {
 }
 
 func TestRunPreparedUninstallAlsoUnuses(t *testing.T) {
-	app := New()
+	app := newTestApp(t)
 	fake := &fakeRunner{}
 	app.SetRunner(fake)
 
@@ -568,4 +588,73 @@ func sawCall(calls [][]string, args []string) bool {
 		}
 	}
 	return false
+}
+
+// TestActionErrorSurvivesARefresh pins why action failures have a signal of
+// their own: the dashboard's background reads must not wipe what a failed
+// install said after five seconds.
+func TestActionErrorSurvivesARefresh(t *testing.T) {
+	app := newTestApp(t)
+	app.SetRunner(&failingRunner{})
+	app.Page.Set(PageDashboard)
+
+	tt := ui.NewTester(func() {
+		ui.Button("stage").OnClick(func() { app.PrepareUseGlobal("node", "99") })
+		ui.Button("run").OnClick(func() { app.RunPrepared() })
+		// What the five-second ticker does, from a handler's context.
+		ui.Button("tick").OnClick(func() { app.AutoRefresh() })
+	}, 400, 300)
+	if err := tt.Click("stage"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("run"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, tt, func() bool { return app.Busy.Peek() == "" && app.ActionError.Peek() != "" })
+
+	// What the five-second poll does: read again, successfully.
+	if err := tt.Click("tick"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, tt, func() bool { return app.CheckedAt.Peek() != "" })
+	if got := app.ActionError.Peek(); got == "" {
+		t.Fatal("a successful read wiped the failed action's error")
+	}
+	if got := app.Error.Peek(); got != "" {
+		t.Errorf("a successful read set a read error: %q", got)
+	}
+}
+
+// slowVersion stalls the read briefly, so the quiet poll can be caught in
+// flight.
+type slowVersion struct{ fakeRunner }
+
+func (s *slowVersion) Version(ctx context.Context) (string, error) {
+	select {
+	case <-time.After(80 * time.Millisecond):
+	case <-ctx.Done():
+	}
+	return "2026.12.6", nil
+}
+
+// TestQuietRefreshDoesNotFlashLoading keeps the background poll from lighting
+// the header's 刷新中 state every five seconds.
+func TestQuietRefreshDoesNotFlashLoading(t *testing.T) {
+	app := newTestApp(t)
+	app.SetRunner(&slowVersion{})
+	app.Page.Set(PageDashboard)
+	tt := ui.NewTester(func() {
+		ui.Button("tick").OnClick(func() { app.AutoRefresh() })
+	}, 400, 300)
+
+	if err := tt.Click("tick"); err != nil {
+		t.Fatal(err)
+	}
+	if app.Loading.Peek() {
+		t.Error("a background poll lit the header's refreshing state")
+	}
+	waitFor(t, tt, func() bool { return app.CheckedAt.Peek() != "" })
+	if app.Loading.Peek() {
+		t.Error("the loading state stuck after a background poll")
+	}
 }

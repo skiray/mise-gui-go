@@ -108,6 +108,10 @@ func dashboardView(app *store.App) {
 			metricCardAt(app, "monitor", app.T("dash.miseVersion"),
 				miseVersion, miscDetailText(app, miseDetail), metricValue, nil)
 		})
+		// The metric cards stage actions ("全部升级", "升级 mise"); the bar
+		// that confirms or drops them must be on this page, not only where the
+		// tools and projects pages mount it.
+		actionBar(app)
 		ui.Dynamic(func() {
 			miseBusy := app.MiseUpdateBusy.Get()
 			miseAvailable := app.MiseUpdateAvailable.Get()
@@ -298,7 +302,7 @@ func nextStep(app *store.App, toolCount, projectCount int) {
 	).Children(func() {
 		ui.Text(app.T("dash.next")).Style(sectionTitle)
 		ui.Text(func() string {
-			if app.Error.Get() != "" {
+			if app.Error.Get() != "" || app.ActionError.Get() != "" {
 				return app.T("dash.nextError")
 			}
 			if app.Loaded.Get() && toolCount == 0 {
