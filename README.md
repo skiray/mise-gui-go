@@ -13,7 +13,7 @@ Windows 上 mise 的图形化前端：看清本机装了哪些工具链、哪些
 
 改动记录：[CHANGELOG.md](CHANGELOG.md) · 验收记录：[docs/acceptance-2026-12-12.md](docs/acceptance-2026-12-12.md)
 
-**拿到成品**：`build/windows-amd64/mise-gui-go.exe`（便携版，13.6 MB，双击即用）。
+**拿到成品**：`build/windows-amd64/mise-gui-go.exe`（便携版，15.9 MB，双击即用）。
 安装包未签名、可能被系统拦下，详见 [发布说明](docs/release-notes-v0.1.0.md)。
 
 ## 从零到能用（三分钟）
@@ -33,7 +33,7 @@ pwsh -File scripts/package-portable.ps1
 
 1. 若提示「未检测到 mise」→ 按引导装上，点「我已安装，重新检测」；
 2. 总览页看到 mise 版本与已装工具 → 说明读到了；
-3. 到「工具」页点「安装新版本」装第一个工具（会先显示命令与 `--dry-run` 结果）；
+3. 到「工具」页点「安装新工具」，输入 Tool/Version（例如 `redis` / `8.12.2`）装第一个工具（会先显示命令与 `--dry-run` 结果）；
 4. 到「项目」页添加一个代码目录 → 「开始扫描」→ 卡片会标出哪些项目覆盖了全局版本。
 
 **winget 装不上时**（中国大陆常见）：从 <https://github.com/jdx/mise/releases> 下 Windows x64 zip，
@@ -137,11 +137,11 @@ testdata/               真机抓的 mise JSON 夹具，见 testdata/README.md
 - **M2 安装**：选版本（可搜索）→ 命令 + `--dry-run` 预览 → 流式执行 → 完成后自动刷新 ✅
 - **M2 切换/卸载**：设为全局、设为项目…（系统目录选择器）、卸载（确认面板写明"卸载不改配置"+ 一键从配置移除）✅
 - **M2 取消**：运行中显示「停止」，取消走 context，超时另有 `taskkill /T /F` 兜底 ✅
-- **设置页**：主题（跟随系统/深色/浅色，`mygo.Theme.SetSource`）、mise 路径与版本、重新检测 ✅
+- **设置页**：主题（跟随系统/深色/浅色，`mygo.Theme.SetSource`）、mise 路径与版本、重新检测、诊断命令（`current` / `which` / `env -J` / `settings ls`）✅
 - **mise 路径手动指定**：自动检测之外可「浏览…」选 exe、直接输入、或「恢复自动检测」；非法路径会被拒绝并提示，设置写入 `settings.json` ✅
 - **M3 项目页**：添加扫描目录（记进 `%APPDATA%\mise-gui\settings.json`）→ 递归找配置（跳过 node_modules/.git/target 等，深度 6、上限 5000 项）→ 每个候选目录 `mise ls --project --json`（并发 4）→ 与全局比对，覆盖项用 accent 色 → 卡片网格 + 资源管理器打开 ✅
 - **项目卡片直接换版本**：卡片上「调整版本」展开已安装版本列表，点一个即走 `mise use --path` 的命令预览与确认（只列已安装版本，未安装的不出现）✅
-- **M4 打包**：图标（`resources/icon.png`，脚本 `scripts/make_icon.py`）、版本号、单实例、`go tool mygo build` → `mise-gui-go.exe` 13.6 MB + 安装包 4.4 MB ✅
+- **M4 打包**：图标（`resources/icon.png`，脚本 `scripts/make_icon.py`）、版本号、单实例、`go tool mygo build` → `mise-gui-go.exe` 15.9 MB + 安装包 5.1 MB ✅
 - **操作历史**：每次写操作（成功/失败）记进 `%APPDATA%\mise-gui\history.json`，总览页显示最近 5 条，设置页可清空 ✅
 - **配置页（v0.2）**：左列全局/各项目的 `mise.toml` → `ui/editor` 编辑（TOML 高亮）→ 保存前逐行 diff（`internal/diff`，LCS；`+` 绿 / `-` 红）→ 确认才写盘 → 写操作记进历史 ✅
 - **打磨**：执行日志改成可滚动 + `FollowEnd()` 自动跟随末尾（最多显示 200 行，标题显示总行数）；项目卡片失败可「重试」（只重读该项目）；设置页显示数据目录并可打开；刷新按钮在读取时显示「刷新中…」并禁用 ✅

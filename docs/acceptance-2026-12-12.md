@@ -29,6 +29,8 @@ go test ./internal/store -run TestAcceptanceUpgradeInstallsNewer -v
 | 深色/浅色切换无残留 | `TestDarkModePaints`、各页面用 `s.LightDark`，切换不重建视图树 | ✅ |
 | 高 DPI 125%/150% 无明显模糊错位 | 渲染截图 `docs/preview-dpi-125.png`、`docs/preview-dpi-150.png`（1920×1230 由 1280×820×1.5 得到，文字清晰） | ✅ |
 | 历史详情（命令/状态/输出） | `TestHistoryDetailDialogShowsCommandStatusAndOutput`、`TestHistoryDetailDialogShowsCanceledAndEmptyOutput`、`TestDashboardShowsRecentActivities`、`TestSettingsHistoryClear` | ✅ |
+| 安装全新工具 | `TestNewToolLookupAndInstallSequence`、`TestNewToolDialogShowsInputs` | ✅ |
+| 诊断命令 | `TestRunDiagnosticCommands`、`TestRunDiagnosticWhichRequiresTool` | ✅ |
 | `mygo vet` 0 报告 | `go tool mygo vet` | ✅ 0 |
 
 ## 二、手工核对（截图）
@@ -74,7 +76,7 @@ go test ./internal/store -run TestAcceptanceUpgradeInstallsNewer -v
 
 ### 安装包（未通过，属环境限制）
 
-`mise-gui-go-setup-0.1.0-amd64.exe`（4.4 MB，NSIS，`RequestExecutionLevel user`）在本机尝试了四种方式都没有装出任何东西：
+`mise-gui-go-setup-0.1.0-amd64.exe`（5.1 MB，NSIS，`RequestExecutionLevel user`）在本机尝试了四种方式都没有装出任何东西：
 
 | 方式 | 结果 |
 |---|---|
@@ -91,7 +93,7 @@ go test ./internal/store -run TestAcceptanceUpgradeInstallsNewer -v
 
 | 产物 | 大小 |
 |---|---|
-| `build/windows-amd64/mise-gui-go.exe` | 13.6 MB |
-| `build/windows-amd64/mise-gui-go-setup-0.1.0-amd64.exe` | 4.4 MB |
+| `build/windows-amd64/mise-gui-go.exe` | 15.9 MB |
+| `build/windows-amd64/mise-gui-go-setup-0.1.0-amd64.exe` | 5.1 MB |
 
 规格书 M4 的体积目标是 <15 MB，达标。exe 双击可运行、无控制台窗口。

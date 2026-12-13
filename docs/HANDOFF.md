@@ -11,9 +11,9 @@
 
 | 产物 | 路径 | 说明 |
 |---|---|---|
-| 便携版压缩包 | `build/mise-gui-go-0.1.0-portable.zip` | 5.7 MB，解压即用（exe + 图标 + README） |
-| 可执行文件 | `build/windows-amd64/mise-gui-go.exe` | 13.6 MB |
-| 安装包（未验证） | `build/windows-amd64/mise-gui-go-setup-0.1.0-amd64.exe` | 4.4 MB，NSIS，未签名 → 本机跑不起来 |
+| 便携版压缩包 | `build/mise-gui-go-0.1.0-portable.zip` | 6.7 MB，解压即用（exe + 图标 + README） |
+| 可执行文件 | `build/windows-amd64/mise-gui-go.exe` | 15.9 MB |
+| 安装包（未验证） | `build/windows-amd64/mise-gui-go-setup-0.1.0-amd64.exe` | 5.1 MB，NSIS，未签名 → 本机跑不起来 |
 | 源码 | 本目录 | Go 模块 `mise-gui-go`，MyGo v1.0.0-beta.12 |
 
 ## 怎么开发

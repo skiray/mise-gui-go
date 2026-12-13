@@ -64,8 +64,8 @@
 - `internal/mise` 是唯一允许 `os/exec` 的包：进程封装、双流读取、取消与进程树终止、JSON 解析
 - 解析器全部用真机抓的夹具测试（`testdata/`，含缺失字段、空数组、请求但未安装等形态）
 - 视图测试用 `ui.NewTester`，不建窗口；`go tool mygo vet` 保持 0 报告
-- 打包：`mise-gui-go.exe` 13.6 MB + 安装包 4.4 MB（< 15 MB 目标）
-- 便携版分发包：`scripts/package-portable.ps1` 生成 `build/mise-gui-0.1.0-portable.zip`（exe + 图标 + 一页说明，5.5 MB），解压即可运行
+- 打包：`mise-gui-go.exe` 15.9 MB + 安装包 5.1 MB
+- 便携版分发包：`scripts/package-portable.ps1` 生成 `build/mise-gui-0.1.0-portable.zip`（exe + 图标 + 一页说明，6.7 MB），解压即可运行
 - `mise-gui-go.exe --version` 打印应用版本 / MyGo 版本 / 平台，便于反馈
 
 ### 已知问题
