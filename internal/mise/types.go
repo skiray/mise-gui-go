@@ -108,13 +108,138 @@ type MiseError struct {
 	ExitCode int
 }
 
+// Error names the command and what mise said went wrong.
+//
+// It reports the lines ErrorMessage picked, not the first line of stderr: mise
+// prints warnings before the failure, so the first line is usually irrelevant.
 func (e *MiseError) Error() string {
-	msg := strings.TrimSpace(e.Stderr)
-	if i := strings.IndexByte(msg, '\n'); i >= 0 {
-		msg = msg[:i]
-	}
+	msg := ErrorMessage(e.Stderr)
 	if msg == "" {
 		msg = "no stderr"
 	}
 	return fmt.Sprintf("mise %s: %s (exit %d)", strings.Join(e.Args, " "), msg, e.ExitCode)
+}
+
+// errorMessageLines is how much of stderr the UI gets to explain a failure:
+// mise's "what failed" line, the specific cause, and one line more.
+const errorMessageLines = 3
+
+// ErrorMessage picks the part of stderr that says why a command failed.
+//
+// mise prints progress and warnings first, then "mise ERROR <what>" and the
+// specific cause, then a trailer ("Version:", "Run with --verbose") that says
+// nothing about this run. Prefer the ERROR lines, drop the trailer, and fall
+// back to the last interesting line when mise reported no error of its own.
+func ErrorMessage(stderr string) string {
+	var errs, notes, warns []string
+	for _, line := range stderrLines(stderr) {
+		if msg, ok := errorLine(line); ok {
+			if !isErrorTrailer(msg) {
+				errs = appendUnique(errs, msg)
+			}
+			continue
+		}
+		if isWarningLine(line) {
+			warns = appendUnique(warns, line)
+			continue
+		}
+		if !isNoiseLine(line) {
+			notes = appendUnique(notes, line)
+		}
+	}
+	picked := errs
+	if len(picked) == 0 {
+		// A command can fail without an ERROR line (a panic, a kill); the
+		// last thing it printed is then the best clue there is.
+		picked = tail(notes, 1)
+	}
+	if len(picked) == 0 {
+		picked = tail(warns, errorMessageLines)
+	}
+	return strings.Join(tail(picked, errorMessageLines), "\n")
+}
+
+// stderrLines splits captured output into displayable lines: mise rewrites its
+// progress bar with a carriage return and writes colour escapes even to a pipe.
+func stderrLines(text string) []string {
+	var out []string
+	for _, frame := range strings.Split(strings.ReplaceAll(stripANSI(text), "\r\n", "\n"), "\r") {
+		for _, raw := range strings.Split(frame, "\n") {
+			if line := strings.TrimSpace(raw); line != "" {
+				out = append(out, line)
+			}
+		}
+	}
+	return out
+}
+
+// stripANSI removes the CSI escape sequences mise uses for colour.
+func stripANSI(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] != 0x1b {
+			b.WriteByte(s[i])
+			continue
+		}
+		// ESC: skip the CSI introducer and its parameters, up to the final
+		// byte (a letter), which ends the sequence.
+		if i++; i < len(s) && s[i] == '[' {
+			for i++; i < len(s) && (s[i] < '@' || s[i] > '~'); i++ {
+			}
+		}
+	}
+	return b.String()
+}
+
+// errorLine returns the message of a "mise ERROR ..." line.
+func errorLine(line string) (string, bool) {
+	for _, prefix := range []string{"mise ERROR ", "ERROR "} {
+		if msg, ok := strings.CutPrefix(line, prefix); ok {
+			return strings.TrimSpace(msg), true
+		}
+	}
+	return "", false
+}
+
+// isErrorTrailer reports the lines mise appends to every error, which name the
+// version or a flag rather than the failure.
+func isErrorTrailer(msg string) bool {
+	for _, prefix := range []string{"Version:", "Run with --verbose", "For more information"} {
+		if strings.HasPrefix(msg, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// isWarningLine reports a mise warning: "mise WARN ..." or its symbol form.
+func isWarningLine(line string) bool {
+	return strings.Contains(line, " WARN ") || strings.Contains(line, "WARN  ") || strings.Contains(line, "⚠")
+}
+
+// isNoiseLine reports progress and banner lines that carry no information.
+func isNoiseLine(line string) bool {
+	if strings.ContainsAny(line, "█░") || strings.HasPrefix(line, "mise by @jdx") {
+		return true
+	}
+	return false
+}
+
+// tail returns the last n entries of list.
+func tail(list []string, n int) []string {
+	if len(list) <= n {
+		return list
+	}
+	return list[len(list)-n:]
+}
+
+// appendUnique appends s unless list already ends with (or contains) it.
+func appendUnique(list []string, s string) []string {
+	for _, existing := range list {
+		if existing == s {
+			return list
+		}
+	}
+	return append(list, s)
 }

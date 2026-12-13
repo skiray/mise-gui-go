@@ -658,3 +658,39 @@ func TestQuietRefreshDoesNotFlashLoading(t *testing.T) {
 		t.Error("the loading state stuck after a background poll")
 	}
 }
+
+// TestActionErrorShowsMiseErrorLine pins what the banner reports for a real
+// mise failure: the WARN lines it prints before the error (a locked cache dir,
+// a failed purgatory cleanup) must not be the thing the user reads.
+func TestActionErrorShowsMiseErrorLine(t *testing.T) {
+	app := newTestApp(t)
+	app.SetRunner(&fakeRunner{err: &mise.MiseError{
+		Args: []string{"install", "golang@1.27.3"},
+		Stderr: strings.Join([]string{
+			"mise WARN tool purgatory cleanup failed: Access is denied. (os error 5)",
+			"mise WARN failed to write cache file: C:/Users/x/AppData/Local/Temp/mise/go/remote_versions.msgpack.z",
+			"mise ERROR Failed to install go@1.27.3: download failed: connection reset",
+			"mise ERROR Version: 2026.12.6 windows-x64 (2026-12-09)",
+		}, "\n"),
+		ExitCode: 1,
+	}})
+
+	tt := ui.NewTester(func() {
+		ui.Button("install").OnClick(func() {
+			app.PreviewInstall("golang", "1.27.3")
+			app.RunPrepared()
+		})
+	}, 400, 300)
+	if err := tt.Click("install"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, tt, func() bool { return app.Busy.Peek() == "" && app.ActionError.Peek() != "" })
+
+	got := app.ActionError.Peek()
+	if !strings.Contains(got, "download failed: connection reset") {
+		t.Errorf("error = %q, want mise's own reason", got)
+	}
+	if strings.Contains(got, "purgatory") || strings.Contains(got, "cache file") {
+		t.Errorf("error = %q, it should not lead with a warning", got)
+	}
+}

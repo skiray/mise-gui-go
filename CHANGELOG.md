@@ -6,6 +6,7 @@
 
 ### 修复
 
+- **失败原因被警告顶掉**：`MiseError` 不再只取 stderr 第一行。mise 先打印 WARN（缓存目录写不进、purgatory 清理失败），真正原因在其后的 `mise ERROR` 行——安装 golang 失败时横幅只显示 "tool purgatory cleanup failed: 拒绝访问"，看不到真实失败。现在优先取 `mise ERROR` 行（丢掉 `Version:` / `Run with --verbose` 尾巴，最多三行），没有 ERROR 行时退到最后一条有效输出，只剩警告时才显示警告；完整 stderr 仍进历史详情。
 - **测试隔离**：跑 `go test` 不再覆盖真实的 `%APPDATA%\mise-gui\settings.json` / `history.json`——此前 7 个执行写操作的测试没有设置临时路径，`projects_test.go` 还在 `SetSettingsPath` 之前调用了 `AddScanDir`；store 与 pages 包加 `TestMain` 兜底（重定向 `APPDATA`/`XDG_CONFIG_HOME`），真机集成测试加 `MISE_STATE_DIR`，不再往 `~/.local/state/mise/tracked-configs` 留悬挂记录。
 - **总览页确认栏**：「全部升级」「升级 mise」暂存动作后，确认/取消栏直接出现在总览页，不再要用户自己切到工具页才能确认；同时修复「全部升级%!(EXTRA string=)」标题（无占位符的文案不再传参）。
 - **CRLF 配置**：编辑器取文本改走 `Buffer.WriteTo`——CRLF 文件不再打开即显示整文件差异、不再把整个文件重写成 LF；补回归测试。
@@ -25,7 +26,7 @@
 
 ### 工程
 
-- 回归测试 +18：CRLF 保存、TOML 原位改写/行尾注释/时长校验、扫描停止、暂停子目录、Java 夹具、操作报错存活、静默轮询、总览确认栏、未创建徽标、清空确认、截断输出、扫描上限等。
+- 回归测试 +26：stderr 错误行提取（警告在前、进度条重绘、无 ERROR 行回退）、横幅取 mise 原因而非警告、CRLF 保存、TOML 原位改写/行尾注释/时长校验、扫描停止、暂停子目录、Java 夹具、操作报错存活、静默轮询、总览确认栏、未创建徽标、清空确认、截断输出、扫描上限等。
 - 测试隔离兜底：store/pages 包 `TestMain` 重定向配置目录，集成测试重定向 `MISE_STATE_DIR`。
 
 ## Unreleased · 2026-12-12 修复轮
