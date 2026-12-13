@@ -30,7 +30,6 @@ var (
 	sidebarSlot = s.Of(s.Padding(theme.Space4), s.Height(s.Fill))
 
 	logo        = s.Of(s.Width(56), s.Height(56), s.Radius(18), s.Background(theme.BGDeep), s.Align(s.Center), s.Justify(s.Center))
-	logoLetter  = s.Of(s.FontSize(26), s.FontWeight(s.Bold), s.TextColor(theme.Accent))
 	brand       = s.Of(s.FontSize(24), s.FontWeight(s.Bold), s.TextColor(theme.Text))
 	brandTag    = s.Of(s.FontSize(theme.SizeBody), s.TextColor(theme.TextMuted))
 	brandNote   = s.Of(s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted), s.MaxLines(2))
@@ -174,7 +173,7 @@ func sidePanel(app *store.App) {
 		// Brand block.
 		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
 			ui.Row().Style(logo).Children(func() {
-				ui.Text("m").Style(logoLetter)
+				icons.Icon("mgg-mark").Style(s.Width(34), s.Height(34), s.TextColor(theme.Accent))
 			})
 			ui.Column().Style(s.Gap(2)).Children(func() {
 				ui.Text("mise gui go").Style(brand)

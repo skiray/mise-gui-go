@@ -2,6 +2,12 @@
 
 版本号沿用 `mygo.json` 里的 `0.1.0`。日期为本地时间（Asia/Shanghai）。
 
+## Unreleased · 2026-12-14 品牌化
+
+### 功能
+
+- **MGG 标识**：新增手写连笔「Mgg」原创标记——应用图标重绘（`resources/icon.png` + `scripts/make_icon.py`），侧栏品牌区字母「m」换成标记（`internal/view/icons/svg/mgg-mark.svg`，随主题变色）；矢量源、透明 PNG 与生成脚本入 `resources/logo/`，README 同步。
+
 ## Unreleased · 2026-12-13 缺陷修复轮
 
 ### 修复

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- mise gui go mark: minimal geometric MGG. White M + accent GG (dark-theme colours). -->
+  <g transform="translate(-12,0)">
+    <path d="M 40 340 L 80 170 L 140 340 L 200 170 L 240 340"
+          fill="none" stroke="#F8FAFC" stroke-width="22"
+          stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="none" stroke="#22C55E" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 359 246 A 55 55 0 1 0 375 285 L 312 285"/>
+      <path d="M 481 246 A 55 55 0 1 0 497 285 L 434 285"/>
+    </g>
+  </g>
+</svg>

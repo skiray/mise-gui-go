@@ -6,7 +6,7 @@ Windows 上 mise 的图形化前端：看清本机装了哪些工具链、哪些
 
 改动记录：[CHANGELOG.md](CHANGELOG.md) · 项目状态/验收：[docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) · 参考项目对比：[docs/feature-gap-vs-mise_gui.md](docs/feature-gap-vs-mise_gui.md)
 
-**拿到成品**：`build/windows-amd64/mise-gui-go.exe`（便携版，15.9 MB，双击即用）。
+**拿到成品**：`build/windows-amd64/mise-gui-go.exe`（便携版，16.0 MB，双击即用）。
 
 ## 参考项目：likaia/mise_gui
 
@@ -116,7 +116,7 @@ testdata/               真机抓的 mise JSON 夹具，见 testdata/README.md
 - **mise 路径手动指定**：自动检测之外可「浏览…」选 exe、直接输入、或「恢复自动检测」；非法路径会被拒绝并提示，设置写入 `settings.json` ✅
 - **M3 项目页**：添加扫描目录（记进 `%APPDATA%\mise-gui\settings.json`）→ 递归找配置（跳过 node_modules/.git/target 等，深度 6、上限 5000 项）→ 每个候选目录 `mise ls --project --json`（并发 4）→ 与全局比对，覆盖项用 accent 色 → 卡片网格 + 资源管理器打开 ✅
 - **项目卡片直接换版本**：卡片上「调整版本」展开已安装版本列表，点一个即走 `mise use --path` 的命令预览与确认（只列已安装版本，未安装的不出现）✅
-- **M4 打包**：图标（`resources/icon.png`，脚本 `scripts/make_icon.py`）、版本号、单实例、`go tool mygo build` → `mise-gui-go.exe` 15.9 MB + 安装包 5.1 MB ✅
+- **M4 打包**：图标（`resources/icon.png`，连笔 Mgg 标记，脚本 `scripts/make_icon.py`）、版本号、单实例、`go tool mygo build` → `mise-gui-go.exe` 16.0 MB + 安装包 5.4 MB ✅
 - **操作历史**：每次写操作（成功/失败）记进 `%APPDATA%\mise-gui\history.json`，总览页显示最近 5 条，设置页可清空 ✅
 - **配置页（v0.2）**：左列全局/各项目的 `mise.toml` → `ui/editor` 编辑（TOML 高亮）→ 保存前逐行 diff（`internal/diff`，LCS；`+` 绿 / `-` 红）→ 确认才写盘 → 写操作记进历史 ✅
 - **打磨**：执行日志改成可滚动 + `FollowEnd()` 自动跟随末尾（最多显示 200 行，标题显示总行数）；项目卡片失败可「重试」（只重读该项目）；设置页显示数据目录并可打开；刷新按钮在读取时显示「刷新中…」并禁用 ✅
