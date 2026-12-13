@@ -22,6 +22,16 @@ func TestNewToolLookupAndInstallSequence(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, tt, func() bool { return len(app.NewToolVersions()) == 2 })
+	if !app.NewToolShowVersions.Peek() {
+		t.Fatal("version list did not open")
+	}
+	app.SelectNewToolVersion("8.6.3")
+	if got := app.NewToolVersion.Peek(); got != "8.6.3" {
+		t.Errorf("selected version = %q", got)
+	}
+	if app.NewToolShowVersions.Peek() {
+		t.Fatal("version list did not collapse after selection")
+	}
 	if err := tt.Click("stage"); err != nil {
 		t.Fatal(err)
 	}

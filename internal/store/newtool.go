@@ -13,6 +13,7 @@ import (
 // OpenNewToolDialog opens the "install a tool not yet managed" dialog.
 func (a *App) OpenNewToolDialog() {
 	a.NewToolError.Set("")
+	a.NewToolShowVersions.Set(false)
 	a.NewToolOpen.Set(true)
 }
 
@@ -20,6 +21,7 @@ func (a *App) OpenNewToolDialog() {
 func (a *App) CloseNewToolDialog() {
 	a.NewToolOpen.Set(false)
 	a.NewToolError.Set("")
+	a.NewToolShowVersions.Set(false)
 }
 
 // NewToolVersions returns the remote versions fetched for the new tool.
@@ -51,6 +53,7 @@ func (a *App) LookupNewToolVersions() {
 	}
 	c := ui.Current()
 	id := a.newToolID.Add(1)
+	a.NewToolShowVersions.Set(true)
 	a.NewToolBusy.Set(true)
 	a.NewToolError.Set("")
 	go func() {
@@ -74,6 +77,21 @@ func (a *App) LookupNewToolVersions() {
 	}()
 }
 
+// ToggleNewToolVersions opens the remote list, or collapses it when open.
+func (a *App) ToggleNewToolVersions() {
+	if a.NewToolShowVersions.Peek() {
+		a.NewToolShowVersions.Set(false)
+		return
+	}
+	a.LookupNewToolVersions()
+}
+
+// SelectNewToolVersion fills the version field and collapses the list.
+func (a *App) SelectNewToolVersion(version string) {
+	a.NewToolVersion.Set(version)
+	a.NewToolShowVersions.Set(false)
+}
+
 // PrepareNewToolInstall stages `mise install tool@version` followed by
 // `mise use --global`, matching the reference's "install and set global" flow.
 func (a *App) PrepareNewToolInstall(tool, version string) {
@@ -94,6 +112,7 @@ func (a *App) PrepareNewToolInstall(tool, version string) {
 	spec := tool + "@" + version
 	a.NewToolOpen.Set(false)
 	a.NewToolError.Set("")
+	a.NewToolShowVersions.Set(false)
 	a.StagedTool.Set(tool)
 	a.StagedVersion.Set(version)
 	a.StagedRequest.Set(version)

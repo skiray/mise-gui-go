@@ -140,11 +140,12 @@ type App struct {
 	DiagOutput  *ui.Signal[string]
 	// NewTool dialog: a tool name/version the user wants to install from
 	// scratch, plus its remote version lookup.
-	NewToolOpen    *ui.Signal[bool]
-	NewToolName    *ui.Signal[string]
-	NewToolVersion *ui.Signal[string]
-	NewToolBusy    *ui.Signal[bool]
-	NewToolError   *ui.Signal[string]
+	NewToolOpen         *ui.Signal[bool]
+	NewToolName         *ui.Signal[string]
+	NewToolVersion      *ui.Signal[string]
+	NewToolBusy         *ui.Signal[bool]
+	NewToolError        *ui.Signal[string]
+	NewToolShowVersions *ui.Signal[bool]
 
 	// ConfigPath is the file the config page has open, ConfigDiff its staged
 	// preview, and ConfigPending whether a write waits for confirmation.
@@ -365,6 +366,7 @@ func New() *App {
 		NewToolVersion:             ui.NewSignal(""),
 		NewToolBusy:                ui.NewSignal(false),
 		NewToolError:               ui.NewSignal(""),
+		NewToolShowVersions:        ui.NewSignal(false),
 		DiagTool:                   ui.NewSignal(""),
 		DiagBusy:                   ui.NewSignal(false),
 		DiagCommand:                ui.NewSignal(""),

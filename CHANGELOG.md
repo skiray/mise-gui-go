@@ -29,7 +29,7 @@
 - **项目扫描根**：支持启用/暂停、父子目录去重、危险目录确认。
 - **锁文件清理**：命令失败后清理 mise 新增或报错点名的 lockfile。
 - **历史元数据**：补充 exitCode、durationMs、level、stdout/stderr 摘要。
-- **安装新工具**：工具页新增“安装新工具”对话框（Tool/Version、远端候选、安装并设全局）。
+- **安装新工具**：工具页新增“安装新工具”对话框（Tool/Version、远端候选、安装并设全局）；版本列表限制高度并可滚动，选中版本后自动收起。
 - **诊断命令**：设置页新增 `mise current` / `which` / `env -J` / `settings ls --json-extended` 面板。
 - **应用更新**：接入 MyGo Updater；发布版配置 `mygo.json` 的 `updates` 后可用。
 
