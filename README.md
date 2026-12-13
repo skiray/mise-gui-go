@@ -7,14 +7,17 @@ Windows 上 mise 的图形化前端：看清本机装了哪些工具链、哪些
 界面参考：[likaia/mise_gui](https://github.com/likaia/mise_gui)（Flutter 版 mise GUI）。布局、配色与交互照它对齐：
 浮动侧栏卡片、系统信息卡、带图标与箭头的指标卡、最近活动流。图标取自 Lucide（与该参考项目同一套）。
 
-![深色主题](docs/preview-shell-dark.png)
-
-![浅色主题](docs/preview-shell-light.png)
-
-改动记录：[CHANGELOG.md](CHANGELOG.md) · 验收记录：[docs/acceptance-2026-12-12.md](docs/acceptance-2026-12-12.md)
+改动记录：[CHANGELOG.md](CHANGELOG.md) · 项目状态/验收：[docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) · 参考项目对比：[docs/feature-gap-vs-mise_gui.md](docs/feature-gap-vs-mise_gui.md)
 
 **拿到成品**：`build/windows-amd64/mise-gui-go.exe`（便携版，15.9 MB，双击即用）。
-安装包未签名、可能被系统拦下，详见 [发布说明](docs/release-notes-v0.1.0.md)。
+
+## 发布说明
+
+- 当前提供 **便携版**，解压即可运行，不需要 Go/Node 等运行时。
+- 安装包 `mise-gui-go-setup-0.1.0-amd64.exe` **未签名**，可能被系统拦下；在补签名前请用便携版。
+- 需要 Windows 10/11 x64、mise；安装/升级工具时需要网络。
+- 数据保存在 `%APPDATA%\mise-gui\`：`settings.json`（主题、语言、mise 路径、扫描目录）、`history.json`（操作历史）。
+- 出问题时运行 `mise-gui-go.exe --version`，会打印应用版本、MyGo 版本和平台。
 
 ## 从零到能用（三分钟）
 
@@ -39,51 +42,20 @@ pwsh -File scripts/package-portable.ps1
 **winget 装不上时**（中国大陆常见）：从 <https://github.com/jdx/mise/releases> 下 Windows x64 zip，
 把 `mise.exe` 和 `mise-shim.exe` 一起放进 `%USERPROFILE%\.local\bin`，再回到应用点「重新检测」。
 
+## 界面截图
+
 ![总览](docs/preview-dashboard.png)
 
-![深色主题](docs/preview-dark.png)
-
-![浅色主题](docs/preview-light.png)
-
 ![工具页](docs/preview-tools.png)
-
-![安装面板](docs/preview-install.png)
-
-![卸载确认](docs/preview-uninstall.png)
-
-![设置页](docs/preview-settings.png)
 
 ![项目页](docs/preview-projects.png)
 
 ![配置页](docs/preview-config.png)
 
-![执行日志](docs/preview-log.png)
-
-![English UI](docs/preview-settings-en.png)
+![设置页](docs/preview-settings.png)
 
 ![首次运行指导](docs/preview-setup.png)
 
-![一键全部升级](docs/preview-dashboard-upgrade.png)
-
-![150% 缩放](docs/preview-dpi-150.png)
-
-![安装列表标记已安装版本](docs/preview-install-installed.png)
-
-![失败原因直接显示](docs/preview-dashboard-failure.png)
-
-![同版本来自两个 backend](docs/preview-backends.png)
-
-![mise 路径手动指定](docs/preview-settings-path.png)
-
-![项目卡片里直接换版本](docs/preview-project-picker.png)
-
-![总览里的项目覆盖摘要](docs/preview-dashboard-projects.png)
-
-![占用空间指标](docs/preview-dashboard-disk.png)
-
-![安装列表：仅看未安装](docs/preview-filter-installed.png)
-
-![项目页搜索](docs/preview-filter-projects.png)
 
 ## 环境
 
