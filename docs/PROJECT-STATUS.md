@@ -90,6 +90,7 @@ docs/                   项目状态、对比、图标与核心截图
 | MyGo v1.0.0-beta.12 的 `RequestSingleInstanceLock` 在 Windows 上不工作 | 上游 bug；已用命名互斥体规避，第二次启动通过命名事件聚焦 | 反馈给 MyGo；升级后可移回官方实现 |
 | `mise --dry-run` 不校验版本是否存在 | 预览不能承诺版本可达 | 已知限制，真正错误在实跑时显示 |
 | 应用自身更新默认未启用 | 需要 `mygo.json` 的 `updates` 与签名发布配置 | 发布前配置 GitHub release 与 publicKey |
+| Redis 等源码构建后端需要 C 编译器/make | 本机无 `cc`/`make` 时 `mise install redis` 会编译失败 | 用 WSL/Docker、安装 MSYS2/LLVM 工具链，或使用预编译分发 |
 
 ## 后续
 

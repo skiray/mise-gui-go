@@ -87,6 +87,8 @@ type App struct {
 	Command *ui.Signal[string]
 	// Preview is the dry-run output for Command.
 	Preview *ui.Signal[string]
+	// Previewing is true while the staged dry run is still running.
+	Previewing *ui.Signal[bool]
 	// PruneList is what `mise prune` would remove.
 	PruneList *ui.Signal[string]
 	// ProjectPanel names the project whose version picker is open, "" for none.
@@ -339,6 +341,7 @@ func New() *App {
 		Pick:                       ui.NewSignal(""),
 		Command:                    ui.NewSignal(""),
 		Preview:                    ui.NewSignal(""),
+		Previewing:                 ui.NewSignal(false),
 		PruneList:                  ui.NewSignal(""),
 		ProjectPanel:               ui.NewSignal(""),
 		MiseMissing:                ui.NewSignal(false),

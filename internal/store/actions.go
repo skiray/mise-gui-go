@@ -145,6 +145,7 @@ func (a *App) prepare(label, notice string, after []string, args ...string) {
 	c := ui.Current()
 	// Any new staged action invalidates an older dry run still in flight.
 	id := a.previewID.Add(1)
+	a.Previewing.Set(false)
 	runner, err := a.run()
 	if err != nil {
 		a.Error.Set(a.T("notice.notFound"))
@@ -166,11 +167,13 @@ func (a *App) prepare(label, notice string, after []string, args ...string) {
 	a.ActionLabel.Set(label)
 	a.Command.Set(mise.CommandText(args...))
 	a.Preview.Set("")
+	a.Previewing.Set(false)
 
 	if !supportsDryRun(args) {
 		a.Preview.Set(a.T("tools.noDryRun"))
 		return
 	}
+	a.Previewing.Set(true)
 	a.Preview.Set(a.T("tools.previewing"))
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -194,6 +197,7 @@ func (a *App) prepare(label, notice string, after []string, args ...string) {
 			if a.previewID.Load() != id {
 				return
 			}
+			a.Previewing.Set(false)
 			a.Preview.Set(text)
 		})
 	}()
@@ -217,6 +221,7 @@ func (a *App) ClearAction() {
 	a.pendingAction = nil
 	a.mu.Unlock()
 	a.previewID.Add(1) // discard a dry run still in flight
+	a.Previewing.Set(false)
 	a.ActionLabel.Set("")
 	a.StagedTool.Set("")
 	a.StagedVersion.Set("")
@@ -298,6 +303,14 @@ func (a *App) RunPrepared() {
 			a.record(kind, spec, p.dir, command, res, runErr, duration)
 			if runErr != nil {
 				msg := errText(runErr)
+				if res != nil {
+					output := strings.ToLower(res.StderrText())
+					if strings.Contains(output, "compile") ||
+						strings.Contains(output, "`cc` not found") ||
+						strings.Contains(output, "`make` not found") {
+						msg += "\n" + a.T("notice.needBuildTools")
+					}
+				}
 				if cleaned > 0 {
 					msg += "\n" + a.T("notice.lockCleaned", cleaned)
 				}

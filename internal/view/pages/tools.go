@@ -296,8 +296,16 @@ func actionBar(app *store.App) {
 					if app.Busy.Get() != "" {
 						return app.T("tools.executing")
 					}
+					if app.Previewing.Get() {
+						return app.T("tools.previewing")
+					}
 					return app.T("tools.confirmRun")
-				}).Style(actionButton).OnClick(func() { app.RunPrepared() })
+				}).Style(actionButton).OnClick(func() {
+					if app.Previewing.Get() {
+						return
+					}
+					app.RunPrepared()
+				})
 				if uninstall && requested != "" {
 					ui.Button(app.T("tools.uninstallAndConfig")).Style(actionButton).OnClick(func() {
 						app.PrepareUninstall(app.StagedTool.Get(), app.StagedVersion.Get(), requested, configPath, true)
@@ -380,8 +388,9 @@ func installPanel(app *store.App, tool string) {
 				return app.T("tools.run")
 			}).Style(actionButton).OnClick(func() {
 				// Only a staged action may run: clicking Run after Cancel must
-				// not launch an install the user never confirmed.
-				if app.Pick.Get() != "" && app.ActionLabel.Get() != "" {
+				// not launch an install the user never confirmed. Wait for the
+				// dry run too, so two mise processes never share the cache.
+				if app.Pick.Get() != "" && app.ActionLabel.Get() != "" && !app.Previewing.Get() {
 					app.RunPrepared()
 				}
 			})

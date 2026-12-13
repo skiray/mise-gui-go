@@ -159,6 +159,9 @@ func TestLoadRemoteAndPreviewInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, tt, func() bool { return app.Preview.Peek() != "" && app.Preview.Peek() != "正在预览…" })
+	if app.Previewing.Peek() {
+		t.Error("preview still marked as running after it finished")
+	}
 	if got := app.Command.Peek(); got != "mise install node@22.24.0" {
 		t.Errorf("command = %q", got)
 	}
@@ -414,6 +417,30 @@ func TestAppUpdateDisabledIsReported(t *testing.T) {
 	}
 	if app.AppUpdateError.Peek() == "" {
 		t.Fatal("disabled updater did not report an error")
+	}
+}
+
+func TestRunFailureHintsBuildTools(t *testing.T) {
+	app := New()
+	fake := &fakeRunner{
+		result: &mise.Result{Stderr: []string{"Failed to compile Redis. `cc` not found on PATH"}},
+		err:    &mise.MiseError{Args: []string{"install", "redis@8.6.2"}, Stderr: "build failed", ExitCode: 1},
+	}
+	app.SetRunner(fake)
+	tt := ui.NewTester(func() {
+		ui.Button("stage").OnClick(func() { app.PreviewInstall("redis", "8.6.2") })
+		ui.Button("run").OnClick(func() { app.RunPrepared() })
+	}, 400, 300)
+	if err := tt.Click("stage"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, tt, func() bool { return !app.Previewing.Peek() })
+	if err := tt.Click("run"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, tt, func() bool { return app.Busy.Peek() == "" && app.Error.Peek() != "" })
+	if !strings.Contains(app.Error.Peek(), "C 编译器") {
+		t.Errorf("error lacks build-tools hint: %q", app.Error.Peek())
 	}
 }
 
