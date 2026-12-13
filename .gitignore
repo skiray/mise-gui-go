@@ -2,3 +2,5 @@
 /.mygo/
 mygo_windows_*.syso
 /mise-gui.exe
+__pycache__/
+*.pyc
