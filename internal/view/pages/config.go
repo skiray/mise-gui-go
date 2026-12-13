@@ -87,7 +87,9 @@ func configView(app *store.App) {
 					})
 				})
 
-				editor.View(st).Style(s.Width(s.Fill), s.Height(s.Fill))
+				// The page scrolls, so Height(Fill) collapses here: a floor
+				// keeps the editor usable before anything is staged.
+				editor.View(st).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(420))
 
 				if app.ConfigPending.Get() {
 					confirmSaveBar(app)
