@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	configRow  = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(theme.Space4), s.Align(s.Start))
+	configRow  = s.Of(s.Width(s.Fill), s.Grow(1), s.Height(s.Fill), s.Gap(theme.Space4), s.Align(s.Start))
 	configList = s.Of(
 		s.Width(260), s.Height(s.Fill), s.Padding(theme.Space3), s.Gap(theme.Space1),
 		s.Radius(theme.RadiusPanel), s.Background(theme.Panel),
@@ -38,32 +38,36 @@ func Config(app *store.App) {
 }
 
 func configView(app *store.App) {
+	// The page fills the room it is given: the file list and the editor
+	// keep the height of the window, and each scrolls on its own.
 	ui.Row().Style(configRow).Children(func() {
 		ui.Column().Style(configList).Children(func() {
 			ui.Text(app.T("config.files")).Style(paneTitle)
-			ui.Dynamic(func() {
-				targets := app.ConfigTargets()
-				if len(targets) == 0 {
-					ui.Text(app.T("config.none")).Style(body)
-					return
-				}
-				for _, target := range targets {
-					path := target.Path
-					label := target.Label
-					exists := target.Exists
-					ui.Dynamic(func() {
-						style := toolRow
-						if app.ConfigPath.Get() == path {
-							style = toolRowSelected
-						}
-						ui.Row().Style(style).OnClick(func() { openConfig(app, path) }).Children(func() {
-							ui.Text(label).Style(s.Of(toolName, s.Grow(1)))
-							if !exists {
-								ui.Text(app.T("config.notCreated")).Style(badgeWarn)
+			ui.ScrollView().Style(s.Grow(1)).Children(func() {
+				ui.Dynamic(func() {
+					targets := app.ConfigTargets()
+					if len(targets) == 0 {
+						ui.Text(app.T("config.none")).Style(body)
+						return
+					}
+					for _, target := range targets {
+						path := target.Path
+						label := target.Label
+						exists := target.Exists
+						ui.Dynamic(func() {
+							style := toolRow
+							if app.ConfigPath.Get() == path {
+								style = toolRowSelected
 							}
+							ui.Row().Style(style).OnClick(func() { openConfig(app, path) }).Children(func() {
+								ui.Text(label).Style(s.Of(toolName, s.Grow(1)))
+								if !exists {
+									ui.Text(app.T("config.notCreated")).Style(badgeWarn)
+								}
+							})
 						})
-					})
-				}
+					}
+				})
 			})
 		})
 
@@ -74,7 +78,10 @@ func configView(app *store.App) {
 					ui.Text(app.T("config.empty")).Style(body)
 					return
 				}
-				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
+				ui.Row().Style(
+					s.Width(s.Fill), s.Gap(theme.Space3),
+					s.Wrap(true), s.AlignSelf(s.Center),
+				).Children(func() {
 					ui.Text(func() string { return app.ConfigPath.Get() }).
 						Style(s.Of(mono, s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted), s.Grow(1)))
 					ui.Button(app.T("config.structured")).Style(actionButton).OnClick(func() {
@@ -87,9 +94,9 @@ func configView(app *store.App) {
 					})
 				})
 
-				// The page scrolls, so Height(Fill) collapses here: a floor
-				// keeps the editor usable before anything is staged.
-				editor.View(st).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(420))
+				// The editor takes the room the pane has; a floor keeps it
+				// usable before anything is staged.
+				editor.View(st).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(420))
 
 				if app.ConfigPending.Get() {
 					confirmSaveBar(app)

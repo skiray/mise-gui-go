@@ -67,7 +67,7 @@ var (
 		s.Gap(theme.Space4),
 	)
 	contentHeader = s.Of(s.Width(s.Fill), s.Gap(theme.Space2))
-	h1            = s.Of(s.FontSize(30), s.FontWeight(s.Bold), s.TextColor(theme.Text))
+	h1            = s.Of(s.FontSize(30), s.FontWeight(s.Bold), s.TextColor(theme.Text), s.NoShrink(true), s.NoWrap(true))
 	subtitle      = s.Of(s.FontSize(theme.SizeBody), s.TextColor(theme.TextMuted))
 	refreshButton = s.Of(
 		s.Height(34),
@@ -229,9 +229,18 @@ func sidePanel(app *store.App) {
 
 func pageArea(app *store.App) {
 	ui.Column().Style(content).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
-			ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
-				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
+		// The header wraps: where the window is narrow, the appearance
+		// switch moves below the title rather than squeezing it into one
+		// character per line.
+		ui.Row().Style(
+			s.Width(s.Fill), s.Gap(theme.Space3),
+			s.Wrap(true), s.AlignSelf(s.Center),
+		).Children(func() {
+			ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(180)).Children(func() {
+				ui.Row().Style(
+					s.Width(s.Fill), s.Gap(theme.Space3),
+					s.Wrap(true), s.AlignSelf(s.Center),
+				).Children(func() {
 					ui.Text(func() string { return titleText(app) }).Style(h1)
 					refreshPill(app)
 				})
@@ -240,18 +249,31 @@ func pageArea(app *store.App) {
 			themeControl(app)
 		})
 		statusBanner(app)
-		// The page itself scrolls: windows shrink, and the dashboard is tall.
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			ui.Dynamic(func() {
-				if app.MiseMissing.Get() {
-					pages.Setup(app)
-					return
-				}
+		ui.Dynamic(func() {
+			if app.MiseMissing.Get() {
+				pages.Setup(app)
+				return
+			}
+			switch app.Page.Get() {
+			case store.PageTools:
+				// The tools page splits the window in two: it fills the
+				// room and its panes scroll on their own, so the split
+				// keeps the height of the window rather than the height
+				// of the listing.
+				pages.Tools(app)
+				return
+			case store.PageConfig:
+				// The config page is a file list beside an editor: it
+				// fills the room too, and each part scrolls on its own.
+				pages.Config(app)
+				return
+			}
+			// The page itself scrolls: windows shrink, and the dashboard is
+			// tall.
+			ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 				switch app.Page.Get() {
 				case store.PageDashboard:
 					pages.Dashboard(app)
-				case store.PageTools:
-					pages.Tools(app)
 				case store.PageProjects:
 					pages.Projects(app)
 				case store.PageConfig:

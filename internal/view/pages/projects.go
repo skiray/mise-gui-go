@@ -14,13 +14,14 @@ import (
 
 var (
 	projectCard = s.Of(
-		s.Grow(1), s.MinWidth(320),
 		s.Padding(theme.Space5), s.Gap(theme.Space2),
 		s.Radius(theme.RadiusCard),
 		s.Background(theme.Panel),
 		s.BorderWidth(1), s.BorderColor(theme.Border),
 	)
-	projectRow  = s.Of(s.Width(s.Fill), s.Gap(theme.Space4), s.Align(s.Start))
+	// The cards lay out as a grid that fits as many as the room holds: a
+	// narrow window gets one card on a line, a wide one two.
+	projectRow  = s.Of(s.Width(s.Fill), s.Columns(s.RepeatAutoFit(s.Fr(1).Min(320))), s.Gap(theme.Space4))
 	projectName = s.Of(s.FontSize(theme.SizeH3), s.FontWeight(s.Bold), s.TextColor(theme.Text))
 	projectPath = s.Of(
 		s.FontSize(theme.SizeCaption),
@@ -48,6 +49,11 @@ func Projects(app *store.App) {
 
 func projectsView(app *store.App) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.Space4)).Children(func() {
+		// An action staged here (a version picked for a project) confirms in
+		// the same bar the tools page uses. It comes first, so the bar is in
+		// sight when the action is staged.
+		actionBar(app)
+
 		ui.Column().Style(settingsCard).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
 				ui.Text(app.T("projects.scanDirs")).Style(s.Of(sectionHi, s.Grow(1)))
@@ -61,7 +67,9 @@ func projectsView(app *store.App) {
 					ui.Text(app.T("projects.noDirs")).Style(body)
 					return
 				}
-				ui.Row().Style(chipRow).Children(func() {
+				// The roots wrap: several of them would run past the
+				// card's edge.
+				ui.Row().Style(s.Of(chipRow, s.Wrap(true))).Children(func() {
 					for _, dir := range dirs {
 						remove := dir
 						enabled := app.ScanDirEnabled(dir)
@@ -97,10 +105,6 @@ func projectsView(app *store.App) {
 			})
 		})
 
-		// An action staged here (a version picked for a project) confirms in
-		// the same bar the tools page uses.
-		actionBar(app)
-
 		if len(app.Projects()) > 0 {
 			ui.TextInput(app.ProjectSearch).Placeholder(app.T("projects.search")).
 				Style(s.Width(320))
@@ -119,14 +123,13 @@ func projectsView(app *store.App) {
 				ui.Text(app.T("projects.empty")).Style(body)
 				return
 			}
-			for i := 0; i < len(projects); i += 2 {
-				ui.Row().Style(projectRow).Children(func() {
-					projectCardAt(app, projects[i])
-					if i+1 < len(projects) {
-						projectCardAt(app, projects[i+1])
-					}
-				})
-			}
+			// One grid holds every card: it fits as many on a line as the
+			// room allows, rather than pairs that overflow a narrow window.
+			ui.Box().Style(projectRow).Children(func() {
+				for _, p := range projects {
+					projectCardAt(app, p)
+				}
+			})
 		})
 	})
 }
@@ -176,7 +179,9 @@ func projectCardAt(app *store.App, p store.ProjectCoverage) {
 		} else if len(p.Tools) == 0 {
 			ui.Text(app.T("projects.noTools")).Style(s.Of(body, s.FontSize(theme.SizeCaption)))
 		} else {
-			ui.Row().Style(chipRow).Children(func() {
+			// The chips wrap: a project asking for many tools would run
+			// them past the card's edge.
+			ui.Row().Style(s.Of(chipRow, s.Wrap(true))).Children(func() {
 				for _, t := range p.Tools {
 					style := chip
 					if t.Overrides {
@@ -225,7 +230,12 @@ func versionPicker(app *store.App, p store.ProjectCoverage) {
 		}
 		for _, tool := range p.Tools {
 			name := tool.Name
-			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space2), s.AlignSelf(s.Center)).Children(func() {
+			// The versions wrap: a tool with many of them would run past
+			// the panel's edge.
+			ui.Row().Style(
+				s.Width(s.Fill), s.Gap(theme.Space2),
+				s.Wrap(true), s.AlignSelf(s.Center),
+			).Children(func() {
 				ui.Text(name).Style(s.Of(chip, s.MinWidth(90)))
 				installed := app.InstalledVersions(name)
 				if len(installed) == 0 {

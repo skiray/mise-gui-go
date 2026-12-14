@@ -13,16 +13,20 @@ import (
 )
 
 var (
-	toolsSplit = s.Of(s.Width(s.Fill), s.Height(s.Fill))
+	toolsSplit = s.Of(s.Width(s.Fill), s.Grow(1))
 
-	pane = s.Of(
-		s.Width(s.Fill), s.Height(s.Fill),
+	// paneBody is the panel's look; pane adds the size to it.
+	paneBody = s.Of(
 		s.Padding(theme.Space4),
 		s.Gap(theme.Space2),
 		s.Radius(theme.RadiusPanel),
 		s.Background(theme.Panel),
 		s.BorderWidth(1),
 		s.BorderColor(theme.Border),
+	)
+	pane = s.Of(
+		s.Width(s.Fill), s.Height(s.Fill),
+		paneBody,
 	)
 	paneTitle = s.Of(s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted))
 
@@ -41,11 +45,15 @@ var (
 	toolMeta  = s.Of(s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted))
 	detailH2  = s.Of(s.FontSize(theme.SizeH2), s.FontWeight(s.Bold), s.TextColor(theme.Text))
 	detailSub = s.Of(s.FontSize(theme.SizeBody), s.TextColor(theme.TextMuted))
+	// kept is for a short label that must not be squeezed: a Chinese word
+	// would break into one character per line if the row were too narrow.
+	kept = s.Of(s.NoShrink(true), s.NoWrap(true))
 
 	versionRow = s.Of(
 		s.Width(s.Fill),
 		s.Padding(theme.Space3),
 		s.Gap(theme.Space3),
+		s.Wrap(true),
 		s.Radius(theme.RadiusInput),
 		s.Background(theme.PanelRaised),
 	)
@@ -55,6 +63,7 @@ var (
 		s.Background(theme.PanelMuted),
 		s.TextColor(theme.Accent),
 		s.FontSize(theme.SizeCaption),
+		s.NoShrink(true), s.NoWrap(true),
 	)
 	badgeMuted = s.Of(badgeActive, s.TextColor(theme.TextMuted))
 	badgeWarn  = s.Of(badgeActive, s.TextColor(theme.Warning))
@@ -69,12 +78,18 @@ func Tools(app *store.App) {
 }
 
 func toolsView(app *store.App) {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(theme.Space3)).Children(func() {
+	// Grow, not Fill: the page takes the room the shell leaves it, and the
+	// split below it takes what is left.
+	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Gap(theme.Space3)).Children(func() {
 		actionBar(app)
 		ui.Split(app.ToolsSplit,
 			func() { toolList(app) },
 			func() { toolDetail(app) },
-		).Style(toolsSplit)
+		).
+			// The list column may be dragged, but it keeps a width that
+			// shows the tool names and leaves the detail pane room.
+			Limits(ui.SplitLimits{FirstMin: 180, FirstMax: 460}).
+			Style(toolsSplit)
 	})
 }
 
@@ -84,28 +99,31 @@ func toolList(app *store.App) {
 			ui.Text(app.T("tools.title")).Style(s.Of(paneTitle, s.Grow(1)))
 			ui.Button(app.T("tools.installTool")).Style(rowButton).OnClick(func() { app.OpenNewToolDialog() })
 		})
-		ui.Dynamic(func() {
-			tools := app.Tools()
-			if len(tools) == 0 {
-				ui.Text(func() string {
-					if app.Loading.Get() {
-						return app.T("tools.loading")
-					}
-					return app.T("tools.empty")
-				}).Style(toolMeta)
-				return
-			}
-			ui.For(app.Tools, func(t store.Tool) string { return t.Name }, func(t store.Tool) {
-				name := t.Name
-				ui.Dynamic(func() {
-					style := toolRow
-					if app.Selected.Get() == name {
-						style = toolRowSelected
-					}
-					ui.Row().Style(style).OnClick(func() { app.Select(name) }).Children(func() {
-						ui.Text(name).Style(toolName)
-						ui.Box().Style(s.Grow(1))
-						ui.Text(versionCountLabel(app, t)).Style(toolMeta)
+		// The list scrolls on its own: a long listing does not push the
+		// detail pane off the window.
+		ui.ScrollView().Style(s.Grow(1)).Children(func() {
+			ui.Dynamic(func() {
+				tools := app.Tools()
+				if len(tools) == 0 {
+					ui.Text(func() string {
+						if app.Loading.Get() {
+							return app.T("tools.loading")
+						}
+						return app.T("tools.empty")
+					}).Style(toolMeta)
+					return
+				}
+				ui.For(app.Tools, func(t store.Tool) string { return t.Name }, func(t store.Tool) {
+					name := t.Name
+					ui.Dynamic(func() {
+						style := toolRow
+						if app.Selected.Get() == name {
+							style = toolRowSelected
+						}
+						ui.Row().Style(style).OnClick(func() { app.Select(name) }).Children(func() {
+							ui.Text(name).Style(s.Of(toolName, s.Grow(1)))
+							ui.Text(versionCountLabel(app, t)).Style(s.Of(toolMeta, kept))
+						})
 					})
 				})
 			})
@@ -131,30 +149,40 @@ func toolDetail(app *store.App) {
 				return
 			}
 
-			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
-				ui.Column().Style(s.Gap(theme.Space1), s.Grow(1)).Children(func() {
-					ui.Text(tool.Name).Style(detailH2)
-					ui.Text(activeLabel(app, tool)).Style(detailSub)
-				})
-				ui.Button(app.T("tools.installNew")).Style(actionButton).OnClick(func() {
-					app.Notice.Set("")
-					app.LoadRemote(tool.Name)
-				})
-				ui.Button(app.T("tools.upgrade")).Style(actionButton).OnClick(func() {
-					app.PrepareUpgrade(tool.Name, false)
-				})
-				ui.Button(app.T("tools.upgradeBump")).Style(actionButton).OnClick(func() {
-					app.PrepareUpgrade(tool.Name, true)
-				})
-				ui.Button(app.T("tools.prune")).Style(actionButton).OnClick(func() {
-					app.LoadPrunable()
-					app.PreparePrune()
-				})
-				if tool.InstalledCount() > 0 {
-					ui.Button(app.T("tools.uninstallTool")).Style(actionButton).OnClick(func() {
-						app.PrepareUninstallTool(tool.Name)
+			// The name and the actions are two lines: the actions wrap
+			// onto more where the pane is narrow, rather than running past
+			// its edge.
+			ui.Column().Style(s.Width(s.Fill), s.Gap(theme.Space2)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
+					ui.Column().Style(s.Gap(theme.Space1), s.Grow(1)).Children(func() {
+						ui.Text(tool.Name).Style(detailH2)
+						ui.Text(activeLabel(app, tool)).Style(detailSub)
 					})
-				}
+				})
+				ui.Row().Style(
+					s.Width(s.Fill), s.Gap(theme.Space2),
+					s.Wrap(true), s.AlignSelf(s.Start),
+				).Children(func() {
+					ui.Button(app.T("tools.installNew")).Style(actionButton).OnClick(func() {
+						app.Notice.Set("")
+						app.LoadRemote(tool.Name)
+					})
+					ui.Button(app.T("tools.upgrade")).Style(actionButton).OnClick(func() {
+						app.PrepareUpgrade(tool.Name, false)
+					})
+					ui.Button(app.T("tools.upgradeBump")).Style(actionButton).OnClick(func() {
+						app.PrepareUpgrade(tool.Name, true)
+					})
+					ui.Button(app.T("tools.prune")).Style(actionButton).OnClick(func() {
+						app.LoadPrunable()
+						app.PreparePrune()
+					})
+					if tool.InstalledCount() > 0 {
+						ui.Button(app.T("tools.uninstallTool")).Style(actionButton).OnClick(func() {
+							app.PrepareUninstallTool(tool.Name)
+						})
+					}
+				})
 			})
 
 			ui.Show(func() bool { return app.PruneList.Get() != "" }, func() {
@@ -168,18 +196,22 @@ func toolDetail(app *store.App) {
 				})
 			})
 
-			if app.RemoteTools.Get() == tool.Name {
-				installPanel(app, tool.Name)
-			}
+			// The versions scroll on their own: a long list does not push
+			// the pane's head out of sight.
+			ui.ScrollView().Style(s.Grow(1)).Children(func() {
+				if app.RemoteTools.Get() == tool.Name {
+					installPanel(app, tool.Name)
+				}
 
-			ui.Text(app.T("tools.versions")).Style(paneTitle)
-			if len(tool.Versions) == 0 {
-				ui.Text(app.T("tools.noVersions")).Style(toolMeta)
-				return
-			}
-			for _, v := range tool.Versions {
-				versionLine(app, tool.Name, v)
-			}
+				ui.Text(app.T("tools.versions")).Style(paneTitle)
+				if len(tool.Versions) == 0 {
+					ui.Text(app.T("tools.noVersions")).Style(toolMeta)
+					return
+				}
+				for _, v := range tool.Versions {
+					versionLine(app, tool.Name, v)
+				}
+			})
 		})
 	})
 }
@@ -193,6 +225,9 @@ func versionLine(app *store.App, tool string, v mise.ToolVersion) {
 	if t, ok := app.Tool(tool); ok {
 		hint = t.BackendHint(v)
 	}
+	// One line that wraps: the version, its badges and its actions share a
+	// row where there is room, and the actions move to the next line where
+	// there is not, instead of running past the pane's edge.
 	ui.Row().Style(versionRow).Children(func() {
 		ui.Text(v.Version).Style(versionNum)
 		if hint != "" {
@@ -204,9 +239,8 @@ func versionLine(app *store.App, tool string, v mise.ToolVersion) {
 		if !v.Installed {
 			ui.Text(app.T("tools.notInstalled")).Style(badgeWarn)
 		}
-		ui.Box().Style(s.Grow(1))
 		if v.RequestedVersion != "" {
-			ui.Text(app.T("tools.requested", v.RequestedVersion)).Style(toolMeta)
+			ui.Text(app.T("tools.requested", v.RequestedVersion)).Style(s.Of(toolMeta, kept))
 		}
 		if src := v.Source["type"]; src != "" {
 			ui.Text(src).Style(badgeMuted)
@@ -335,8 +369,13 @@ func installPanel(app *store.App, tool string) {
 				app.Preview.Set("")
 			})
 		})
-		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
-			ui.TextInput(app.Search).Placeholder(app.T("tools.searchHint")).Style(s.Width(260))
+		// The search box takes the room the line has; the switch and the
+		// button keep their size, and the line wraps where it is narrow.
+		ui.Row().Style(
+			s.Width(s.Fill), s.Gap(theme.Space3),
+			s.Wrap(true), s.AlignSelf(s.Center),
+		).Children(func() {
+			ui.TextInput(app.Search).Placeholder(app.T("tools.searchHint")).Style(s.Grow(1), s.MinWidth(160))
 			ui.Toggle(app.HideInstalled, app.T("tools.hideInstalled"))
 			ui.Button(func() string {
 				if app.RemotePrerelease.Get() {
@@ -382,7 +421,10 @@ func installPanel(app *store.App, tool string) {
 			}
 		})
 
-		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
+		ui.Row().Style(
+			s.Width(s.Fill), s.Gap(theme.Space3),
+			s.Wrap(true), s.AlignSelf(s.Center),
+		).Children(func() {
 			ui.Button(func() string {
 				if app.Busy.Get() != "" {
 					return app.T("tools.running")

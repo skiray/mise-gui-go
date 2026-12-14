@@ -29,9 +29,10 @@ var (
 	blockLabel = s.Of(s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted))
 	blockValue = s.Of(s.FontSize(theme.SizeBody), s.FontWeight(s.Semibold), s.TextColor(theme.Text))
 
-	metricRow  = s.Of(s.Width(s.Fill), s.Gap(theme.Space4), s.Align(s.Start))
+	// The metric cards lay out as a grid that fits as many of them as the
+	// room holds: a narrow window gets two cards on a line, a wide one four.
+	metricRow  = s.Of(s.Width(s.Fill), s.Columns(s.RepeatAutoFit(s.Fr(1).Min(220))), s.Gap(theme.Space4))
 	metricCard = s.Of(
-		s.Grow(1), s.MinWidth(180),
 		s.Padding(theme.Space5), s.Gap(theme.Space2),
 		s.Radius(theme.RadiusCard),
 		s.Background(theme.Panel),
@@ -80,6 +81,12 @@ func dashboardView(app *store.App) {
 	projects := app.Projects()
 
 	ui.Column().Style(dashColumn).Children(func() {
+		// The staged action comes first: the bar that confirms or drops it
+		// must be in sight when the action is staged, not below the fold.
+		// The metric cards stage actions ("全部升级", "升级 mise"), so the
+		// bar must be on this page, not only where the tools and projects
+		// pages mount it.
+		actionBar(app)
 		systemCard(app, info, disk, diskBusy)
 		ui.Row().Style(metricRow).Children(func() {
 			metricCardAt(app, "wrench", app.T("dash.tools"),
@@ -108,10 +115,6 @@ func dashboardView(app *store.App) {
 			metricCardAt(app, "monitor", app.T("dash.miseVersion"),
 				miseVersion, miscDetailText(app, miseDetail), metricValue, nil)
 		})
-		// The metric cards stage actions ("全部升级", "升级 mise"); the bar
-		// that confirms or drops them must be on this page, not only where the
-		// tools and projects pages mount it.
-		actionBar(app)
 		ui.Dynamic(func() {
 			miseBusy := app.MiseUpdateBusy.Get()
 			miseAvailable := app.MiseUpdateAvailable.Get()

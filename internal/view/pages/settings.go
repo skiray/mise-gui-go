@@ -90,10 +90,12 @@ func settingsView(app *store.App) {
 				}).Style(body)
 
 				ui.Text(app.T("settings.misePath")).Style(paneTitle)
-				ui.Row().Style(settingRow).Children(func() {
+				// The buttons keep their size and wrap onto a second line
+				// where the window is narrow; the field takes what is left.
+				ui.Row().Style(s.Of(settingRow, s.Wrap(true))).Children(func() {
 					ui.TextInput(app.MisePathInput).
 						Placeholder(`C:\Users\you\.local\bin\mise.exe`).
-						Style(s.Grow(1))
+						Style(s.Grow(1), s.MinWidth(160))
 					ui.Button(app.T("settings.misePathBrowse")).Style(actionButton).OnClick(func() {
 						browseMisePath(app)
 					})
