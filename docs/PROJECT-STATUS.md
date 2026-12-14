@@ -1,6 +1,6 @@
 # 项目状态与验收
 
-更新时间：2026-12-14 · 版本 v0.2.0
+更新时间：2026-12-15 · 版本 v0.2.0
 
 ## 状态
 
@@ -20,6 +20,9 @@ MVP + v0.2 范围已实现并通过自动化验收。`mise-gui-go.exe` 和便携
 | 更新文件 | `build/windows-amd64/update-windows-amd64.json` 等 | 设置 `MYGO_UPDATER_PRIVATE_KEY` 后由 `mygo build` 生成 |
 | 校验和 | `build/SHA256SUMS` | 安装脚本、更新归档与安装包的 SHA-256 |
 | 源码 | 本目录 | Go 模块 `mise-gui-go`，MyGo v1.0.0-beta.12 |
+
+macOS 侧的交叉编译与打包已验证可行，但运行时还有四处平台假设（找不到 mise、系统卡为空、
+取消不杀进程树、引导页文案）。详见 [MACOS.md](MACOS.md)。
 
 ## 开发与验收命令
 
@@ -100,6 +103,7 @@ docs/                   项目状态、发布流程、对比、图标与核心�
 | 安装包安装/卸载/开始菜单 | 本机没有生产代码签名证书 | `release.ps1` 已支持临时注入 `windows.certificate`，提供证书后需在干净环境复测 |
 | Gitee 发行版上传 | 本会话没有 Gitee 令牌 | 脚本与 CI 已就绪；需要 `GITEE_TOKEN` 后首次发布并核对 `latest` 下载地址 |
 | 应用自更新端到端 | 0.2.0 尚未发布到 Gitee | 发布后从上一版本检查更新、验签、下载、重启验证 |
+| macOS 运行 | 交叉编译与打包已验证，运行时四处平台假设未改 | 见 [MACOS.md](MACOS.md)；先改平台假设，再补签名公证 |
 
 ## 已知问题 / 阻塞
 

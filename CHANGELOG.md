@@ -19,6 +19,10 @@
 
 - **布局回归测试**：新增 `internal/view/shell/layout_test.go`，五个测试覆盖 960/1100/1280/1600 四种宽度下的五个页面与四个对话框——无元素越过窗口右缘、无标签被压成竖排、确认条在指标卡之上且不在折叠线下。每个测试都回滚修复验证过能复现对应缺陷。
 
+### macOS 可移植性调查（2026-12-15）
+
+- **调查，未改动代码**：macOS 的交叉编译与打包已验证可行——`darwin/arm64`、`darwin/amd64` 均编译通过，`go vet` 在 darwin 下零报告，`mygo build -platform darwin/universal` 从 Windows 上成功产出 `mise-gui-go.app`（30.4 MB）。但运行时仍有四处平台假设：找不到 mise（`locate.go` 用 `LOCALAPPDATA`/`USERPROFILE` 拼 `.exe` 路径）、仪表盘系统卡只有架构（`sysinfo_other.go` 只返回 `Arch`）、取消操作只杀父进程不杀进程树、引导页文案写死 winget。分发还需 Developer ID 签名与公证。结论与实测数据记入 `docs/MACOS.md`。
+
 ### 稳健性与发布准备（2026-12-14）
 
 - **扫描上限不再静默截断**：单个目录一次达到 5000 项时 Walk 直接返回，此前不会设置截断标记，项目页因此拿不到“结果可能不完整”的提示。现在条目循环触顶即返回 `ErrLimitReached`，并补了单目录超限的回归测试。
