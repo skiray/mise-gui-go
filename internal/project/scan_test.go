@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -129,6 +130,23 @@ func TestScanStopsAtMaxFiles(t *testing.T) {
 		t.Errorf("visited %d directories after a 10-file limit", last.Visited)
 	}
 	t.Logf("projects after limit: %v", dirs(got))
+}
+
+// TestScanReportsLimitInFlatDirectory covers the case where the walk stops
+// inside the root itself: with no child directory left to enter, only the
+// entry loop can notice that the limit was hit.
+func TestScanReportsLimitInFlatDirectory(t *testing.T) {
+	root := t.TempDir()
+	for i := 0; i < 30; i++ {
+		name := filepath.Join(root, fmt.Sprintf("file-%02d.txt", i))
+		if err := os.WriteFile(name, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := Scan(context.Background(), []string{root}, Limits{MaxDepth: 6, MaxFiles: 10}, nil)
+	if !errors.Is(err, ErrLimitReached) {
+		t.Fatalf("Scan err = %v, want ErrLimitReached (projects %v)", err, dirs(got))
+	}
 }
 
 // TestScanSkipsPausedSubtrees keeps a paused root paused: adding a parent of

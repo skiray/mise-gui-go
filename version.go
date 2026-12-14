@@ -9,7 +9,7 @@ import (
 )
 
 // version is the app version; keep it equal to mygo.json's "version".
-const version = "0.1.0"
+const version = "0.2.0"
 
 // buildInfo is what `--version` prints, for bug reports.
 func buildInfo() string {

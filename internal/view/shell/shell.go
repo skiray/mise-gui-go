@@ -259,7 +259,7 @@ func pageArea(app *store.App) {
 				case store.PageSettings:
 					pages.Settings(app)
 				default:
-					pages.Placeholder(app.Page.Get())
+					pages.Placeholder(app, app.Page.Get())
 				}
 			})
 		})

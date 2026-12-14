@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -79,8 +80,10 @@ func TestScanCapsAConfigFreeTree(t *testing.T) {
 	start := time.Now()
 	found, err := Scan(context.Background(), []string{root}, Limits{MaxDepth: 6, MaxFiles: 100}, nil)
 	elapsed := time.Since(start)
-	if err != nil {
-		t.Fatalf("Scan: %v", err)
+	// Stopping at the limit is not a silent truncation: the caller needs the
+	// error to tell the user that the result may be incomplete.
+	if !errors.Is(err, ErrLimitReached) {
+		t.Fatalf("Scan err = %v, want ErrLimitReached", err)
 	}
 	if len(found) != 0 {
 		t.Fatalf("a config-free tree returned %d projects", len(found))

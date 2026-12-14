@@ -4,18 +4,19 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"mise-gui-go/internal/store"
 	"mise-gui-go/internal/view/theme"
 )
 
 // Placeholder stands in for a page that has no content yet.
-func Placeholder(page string) {
+func Placeholder(app *store.App, page string) {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.Space5),
 		s.Gap(theme.Space3), s.Align(s.Center), s.Justify(s.Center),
 		s.Radius(theme.RadiusPanel), s.Background(theme.Panel),
 	).Children(func() {
-		ui.Text("这个页面还没接上").Style(sectionHi)
-		ui.Text("页面标识：" + page).Style(body)
+		ui.Text(app.T("page.placeholder")).Style(sectionHi)
+		ui.Text(app.T("page.placeholderId", page)).Style(body)
 	})
 }
 

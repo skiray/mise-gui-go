@@ -2,11 +2,14 @@
 
 Windows 上 mise 的图形化前端：看清本机装了哪些工具链、哪些项目覆盖了全局版本，并完成安装、切换、卸载。
 
-规格书：[../mygo-mise-gui-spec.md](../mygo-mise-gui-spec.md) · 审批报告：[../mygo-mise-gui-spec-review.md](../mygo-mise-gui-spec-review.md)
+改动记录：[CHANGELOG.md](CHANGELOG.md) · 项目状态/验收：[docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) · 发布流程：[docs/RELEASE.md](docs/RELEASE.md) · 参考项目对比：[docs/feature-gap-vs-mise_gui.md](docs/feature-gap-vs-mise_gui.md)
 
-改动记录：[CHANGELOG.md](CHANGELOG.md) · 项目状态/验收：[docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) · 参考项目对比：[docs/feature-gap-vs-mise_gui.md](docs/feature-gap-vs-mise_gui.md)
+> 早期规格书与审批报告不在本仓库内；如果它们随工作区提供，位于仓库父目录的
+> `../mygo-mise-gui-spec.md` 与 `../mygo-mise-gui-spec-review.md`。
+> 仓库内的当前约定以 CHANGELOG、项目状态与参考项目对比为准。
 
-**拿到成品**：`build/windows-amd64/mise-gui-go.exe`（便携版，16.0 MB，双击即用）。
+**拿到成品**：`build/windows-amd64/mise-gui-go.exe`（16.0 MB，双击即用），或
+`build/mise-gui-go-0.2.0-portable.zip`（6.8 MB，解压即用）。
 
 ## 参考项目：likaia/mise_gui
 
@@ -17,9 +20,12 @@ Windows 上 mise 的图形化前端：看清本机装了哪些工具链、哪些
 ## 发布说明
 
 - 当前提供 **便携版**，解压即可运行，不需要 Go/Node 等运行时。
-- 安装包 `mise-gui-go-setup-0.1.0-amd64.exe` **未签名**，可能被系统拦下；在补签名前请用便携版。
+- 默认本机构建出的安装包 `mise-gui-go-setup-0.2.0-amd64.exe` **未签名**，可能被系统拦下；
+  正式发布通过 `scripts/release.ps1` 提供代码签名证书后签名（见 [docs/RELEASE.md](docs/RELEASE.md)）。
+- **应用自身更新（0.2.0 起）**：读取 Gitee 最新发行版的
+  `update-windows-amd64.json`；需要先按发布流程上传更新清单与更新包。
 - 需要 Windows 10/11 x64、mise；安装/升级工具时需要网络。
-- 数据保存在 `%APPDATA%\mise-gui\`：`settings.json`（主题、语言、mise 路径、扫描目录）、`history.json`（操作历史）。
+- 数据保存在 `%APPDATA%\mise-gui\`：`settings.json`（主题、语言、mise 路径、扫描目录）、`history.json`（操作历史，最多 200 条，每个输出流最多保存 32 KiB）。
 - 出问题时运行 `mise-gui-go.exe --version`，会打印应用版本、MyGo 版本和平台。
 
 ## 从零到能用（三分钟）
@@ -28,7 +34,7 @@ Windows 上 mise 的图形化前端：看清本机装了哪些工具链、哪些
 # 1. 装 mise（装过就跳过；winget 不通时用 zip 手动装，见下）
 winget install --id jdx.mise --exact
 
-# 2. 打包并取走便携版（开发者）；使用者直接解压 mise-gui-go-0.1.0-portable.zip
+# 2. 打包并取走便携版（开发者）；使用者直接解压 mise-gui-go-0.2.0-portable.zip
 go tool mygo build
 pwsh -File scripts/package-portable.ps1
 
@@ -75,6 +81,9 @@ go tool mygo dev      # 开发模式（热重载）
 go tool mygo build    # 打包到 build/windows-amd64/
 go test ./...         # 单元测试 + 视图测试（不建窗口）
 go tool mygo vet      # go vet + 原生 UI 检查（必须 0 报告）
+pwsh -File scripts/package-portable.ps1   # 生成便携版 zip
+pwsh -File scripts/release.ps1            # 测试 + 构建 + 签名 + 发布到 Gitee 发行版
+pwsh -File scripts/check-single-instance.ps1  # 升级 MyGo 后人工验收单实例
 ```
 
 ## 目录
@@ -82,10 +91,12 @@ go tool mygo vet      # go vet + 原生 UI 检查（必须 0 报告）
 ```
 main.go                 窗口、路由入口
 internal/mise/          mise 进程封装与 JSON 解析（全项目唯一允许 os/exec 的包）
-internal/store/         应用状态（signal）+ 读取逻辑
+internal/store/         应用状态（signal 按视图/更新/安装/配置/项目/诊断/历史分组）+ 读取与动作
 internal/view/theme/    设计 token（颜色都是 s.LightDark 成对定义）
 internal/view/shell/    侧栏 + 页面区
 internal/view/pages/    各页面
+scripts/                打包、发布、单实例验收脚本
+docs/                   状态、发布流程、对比、截图
 testdata/               真机抓的 mise JSON 夹具，见 testdata/README.md
 ```
 
@@ -116,8 +127,8 @@ testdata/               真机抓的 mise JSON 夹具，见 testdata/README.md
 - **mise 路径手动指定**：自动检测之外可「浏览…」选 exe、直接输入、或「恢复自动检测」；非法路径会被拒绝并提示，设置写入 `settings.json` ✅
 - **M3 项目页**：添加扫描目录（记进 `%APPDATA%\mise-gui\settings.json`）→ 递归找配置（跳过 node_modules/.git/target 等，深度 6、上限 5000 项）→ 每个候选目录 `mise ls --project --json`（并发 4）→ 与全局比对，覆盖项用 accent 色 → 卡片网格 + 资源管理器打开 ✅
 - **项目卡片直接换版本**：卡片上「调整版本」展开已安装版本列表，点一个即走 `mise use --path` 的命令预览与确认（只列已安装版本，未安装的不出现）✅
-- **M4 打包**：图标（`resources/icon.png`，连笔 Mgg 标记，脚本 `scripts/make_icon.py`）、版本号、单实例、`go tool mygo build` → `mise-gui-go.exe` 16.0 MB + 安装包 5.4 MB ✅
-- **操作历史**：每次写操作（成功/失败）记进 `%APPDATA%\mise-gui\history.json`，总览页显示最近 5 条，设置页可清空 ✅
+- **M4 打包**：图标（`resources/icon.png`，连笔 Mgg 标记，脚本 `scripts/make_icon.py`）、版本号、单实例、`go tool mygo build` → `mise-gui-go.exe` 16.0 MB + 安装包 5.4 MB；`scripts/release.ps1` 负责签名、便携包与 Gitee 发行版，更新/签名密钥流程见 [docs/RELEASE.md](docs/RELEASE.md) ✅
+- **操作历史**：每次写操作（成功/失败）记进 `%APPDATA%\mise-gui\history.json`（每个输出流最多保存 32 KiB，保留首尾并标注省略），总览页显示最近 5 条，设置页可清空 ✅
 - **配置页（v0.2）**：左列全局/各项目的 `mise.toml` → `ui/editor` 编辑（TOML 高亮）→ 保存前逐行 diff（`internal/diff`，LCS；`+` 绿 / `-` 红）→ 确认才写盘 → 写操作记进历史 ✅
 - **打磨**：执行日志改成可滚动 + `FollowEnd()` 自动跟随末尾（最多显示 200 行，标题显示总行数）；项目卡片失败可「重试」（只重读该项目）；设置页显示数据目录并可打开；刷新按钮在读取时显示「刷新中…」并禁用 ✅
 - **多语言（中文 / English）**：`internal/i18n` 字典（约 130 条键，两侧键集由测试强制一致）、设置页一键切换、持久化到 settings.json；切换后**整个界面即时更新**（每个页面与外壳都用 `ui.Dynamic` 包了一层，否则在 body 里读到的语言只会生效一次）✅
@@ -125,6 +136,7 @@ testdata/               真机抓的 mise JSON 夹具，见 testdata/README.md
 - **清理未使用**：工具页「清理未使用」→ `mise ls --prunable` 先列出来 → 确认后 `mise prune --tools` ✅
 - **首次运行指导**：找不到 mise 时整个界面换成引导页——安装命令 + 一键复制（真剪贴板，测试断言过）+「重新检测」+「打开安装文档/下载页」，并提示中国大陆可用 zip 手动安装 ✅
 - **细节**：安装列表标记「已安装」避免重复安装；失败的操作在总览最近记录里直接显示 mise 的原因 ✅
+- **0.2.0 稳健性**：项目扫描单目录达到 5000 项上限时返回 `ErrLimitReached`，不再静默截断；结构化设置校验与占位页接入中英文；`store.App` 信号按领域拆为内嵌子状态；历史输出按字节限额保存 ✅
 
 ## 单实例：一处与规格书不同的实现
 

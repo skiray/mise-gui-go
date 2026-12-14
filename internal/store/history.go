@@ -2,17 +2,25 @@ package store
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"mise-gui-go/internal/mise"
 )
 
 // historyLimit keeps the file small: the dashboard shows the last few anyway.
 const historyLimit = 200
+
+// historyOutputLimit bounds each stream saved with one history entry. The live
+// log panel still shows everything the command printed (up to its ring); this
+// only keeps history.json small enough to rewrite on every action.
+const historyOutputLimit = 32 * 1024
 
 // HistoryEntry is one finished write, as the dashboard lists it and the
 // detail dialog shows it.
@@ -113,8 +121,8 @@ func (a *App) record(kind, spec, dir, command string, res *mise.Result, runErr e
 	}
 	if res != nil {
 		entry.Canceled = res.Canceled
-		entry.Stdout = res.StdoutText()
-		entry.Stderr = res.StderrText()
+		entry.Stdout = clipOutput(res.StdoutText(), historyOutputLimit)
+		entry.Stderr = clipOutput(res.StderrText(), historyOutputLimit)
 		entry.StdoutSnippet = snippet(entry.Stdout)
 		entry.StderrSnippet = snippet(entry.Stderr)
 		code := res.ExitCode
@@ -132,6 +140,57 @@ func (a *App) record(kind, spec, dir, command string, res *mise.Result, runErr e
 	a.mu.Unlock()
 	a.historyRev.Set(a.historyRev.Peek() + 1)
 	_ = a.saveHistory()
+}
+
+// clipOutput keeps the head and tail of text within limit bytes, so a failure
+// at the end of a long install log survives history while history.json stays
+// bounded. The omitted-byte note reserves enough room to keep the result
+// within the limit, and cut points are moved to rune boundaries.
+func clipOutput(text string, limit int) string {
+	if limit <= 0 || len(text) <= limit {
+		return text
+	}
+	const (
+		notePrefix = "\n[... "
+		noteSuffix = " bytes omitted ...]\n"
+	)
+	noteSize := len(notePrefix) + len(strconv.Itoa(len(text))) + len(noteSuffix)
+	keep := limit - noteSize
+	if keep < 2 {
+		return text[:utf8PrefixEnd(text, limit)]
+	}
+	headEnd := keep / 2
+	tailLen := keep - headEnd
+	headEnd = utf8PrefixEnd(text, headEnd)
+	tailStart := utf8SuffixStart(text, len(text)-tailLen)
+	note := fmt.Sprintf("%s%d%s", notePrefix, tailStart-headEnd, noteSuffix)
+	return text[:headEnd] + note + text[tailStart:]
+}
+
+// utf8PrefixEnd moves i back to the start of the rune a byte cut would split.
+func utf8PrefixEnd(s string, i int) int {
+	if i >= len(s) {
+		return len(s)
+	}
+	for i > 0 && !utf8.RuneStart(s[i]) {
+		i--
+	}
+	return i
+}
+
+// utf8SuffixStart moves i forward to the next rune start when it lands inside
+// a multi-byte rune.
+func utf8SuffixStart(s string, i int) int {
+	if i <= 0 {
+		return 0
+	}
+	if i >= len(s) {
+		return len(s)
+	}
+	for i < len(s) && !utf8.RuneStart(s[i]) {
+		i++
+	}
+	return i
 }
 
 // saveHistory writes the file, creating its directory.

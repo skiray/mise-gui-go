@@ -156,6 +156,10 @@ func Scan(ctx context.Context, roots []string, limits Limits, onProgress func(Pr
 			for _, e := range entries {
 				examined++
 				if examined > limits.MaxFiles {
+					// The walk stops inside this directory, so no later call
+					// reaches the check at the top: report the limit here or a
+					// flat directory would truncate silently.
+					limitHit = true
 					return
 				}
 				name := e.Name()

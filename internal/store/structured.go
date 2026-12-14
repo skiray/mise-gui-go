@@ -60,7 +60,7 @@ func (a *App) ApplyStructuredSettings() error {
 		No:    strings.TrimSpace(a.StructuredProxyNo.Peek()),
 	}
 	aliases := ParseAliasText(a.StructuredAliases.Peek())
-	if err := ValidateStructured(rt, px, a.StructuredJavaEnabled.Peek(), aliases); err != nil {
+	if err := ValidateStructured(rt, px, a.StructuredJavaEnabled.Peek(), aliases, a.Lang.Peek()); err != nil {
 		a.StructuredError.Set(err.Error())
 		return err
 	}

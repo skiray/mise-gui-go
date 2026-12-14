@@ -1,8 +1,12 @@
 {
   "name": "mise-gui-go",
   "identifier": "app.miseguigo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "out": "build",
+  "updates": {
+    "publicKey": "2d70wCjOswlQ+yOZCsYBIix7Zao9di+hPfC+N7XYX3I=",
+    "url": "https://gitee.com/Skiray/mise-gui-go/releases/download/latest"
+  },
   "ios": { "minimumSystemVersion": "17.0" },
   "android": { "minSdk": 26 }
 }

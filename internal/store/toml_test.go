@@ -48,13 +48,13 @@ func TestApplyStructuredConfigRemovesEmptySections(t *testing.T) {
 }
 
 func TestValidateStructured(t *testing.T) {
-	if err := ValidateStructured(RuntimeSettings{HTTPRetries: "-1"}, ProxySettings{}, false, nil); err == nil {
+	if err := ValidateStructured(RuntimeSettings{HTTPRetries: "-1"}, ProxySettings{}, false, nil, "zh"); err == nil {
 		t.Error("negative retries accepted")
 	}
-	if err := ValidateStructured(RuntimeSettings{}, ProxySettings{HTTP: "127.0.0.1:7890"}, false, nil); err == nil {
+	if err := ValidateStructured(RuntimeSettings{}, ProxySettings{HTTP: "127.0.0.1:7890"}, false, nil, "zh"); err == nil {
 		t.Error("proxy without scheme accepted")
 	}
-	if err := ValidateStructured(RuntimeSettings{}, ProxySettings{}, true, nil); err == nil {
+	if err := ValidateStructured(RuntimeSettings{}, ProxySettings{}, true, nil, "zh"); err == nil {
 		t.Error("enabled aliases with no mappings accepted")
 	}
 }
@@ -138,16 +138,29 @@ func TestApplyStructuredConfigKeepsCRLF(t *testing.T) {
 // TestValidateStructuredChecksDurations keeps a typo out of the config file:
 // mise would fail to parse a non-duration timeout.
 func TestValidateStructuredChecksDurations(t *testing.T) {
-	if err := ValidateStructured(RuntimeSettings{HTTPTimeout: "abc"}, ProxySettings{}, false, nil); err == nil {
+	if err := ValidateStructured(RuntimeSettings{HTTPTimeout: "abc"}, ProxySettings{}, false, nil, "zh"); err == nil {
 		t.Error("a non-duration timeout was accepted")
 	}
-	if err := ValidateStructured(RuntimeSettings{HTTPTimeout: "a b"}, ProxySettings{}, false, nil); err == nil {
+	if err := ValidateStructured(RuntimeSettings{HTTPTimeout: "a b"}, ProxySettings{}, false, nil, "zh"); err == nil {
 		t.Error("a timeout with a space was accepted")
 	}
 	for _, ok := range []string{"30", "30s", "500ms", "2m", "1h", ""} {
-		if err := ValidateStructured(RuntimeSettings{HTTPTimeout: ok}, ProxySettings{}, false, nil); err != nil {
+		if err := ValidateStructured(RuntimeSettings{HTTPTimeout: ok}, ProxySettings{}, false, nil, "zh"); err != nil {
 			t.Errorf("timeout %q rejected: %v", ok, err)
 		}
+	}
+}
+
+// TestValidateStructuredUsesLanguage keeps validation errors in the language
+// the structured settings dialog is showing.
+func TestValidateStructuredUsesLanguage(t *testing.T) {
+	zh := ValidateStructured(RuntimeSettings{HTTPTimeout: "abc"}, ProxySettings{}, false, nil, "zh")
+	if zh == nil || !strings.Contains(zh.Error(), "需要时长格式") {
+		t.Errorf("zh error = %v", zh)
+	}
+	en := ValidateStructured(RuntimeSettings{HTTPTimeout: "abc"}, ProxySettings{}, false, nil, "en")
+	if en == nil || !strings.Contains(en.Error(), "needs a duration") {
+		t.Errorf("en error = %v", en)
 	}
 }
 

@@ -1,16 +1,27 @@
 # Changelog
 
-版本号沿用 `mygo.json` 里的 `0.1.0`。日期为本地时间（Asia/Shanghai）。
+版本号与 `mygo.json` 保持一致（当前 `0.2.0`）。日期为本地时间（Asia/Shanghai）。
 
-## Unreleased · 2026-12-14 品牌化
+## 0.2.0 · 2026-12-14
 
-### 功能
+### 稳健性与发布准备（2026-12-14）
+
+- **扫描上限不再静默截断**：单个目录一次达到 5000 项时 Walk 直接返回，此前不会设置截断标记，项目页因此拿不到“结果可能不完整”的提示。现在条目循环触顶即返回 `ErrLimitReached`，并补了单目录超限的回归测试。
+- **历史记录体积有界**：`history.json` 每个输出流最多保存 32 KiB，保留开头与结尾并标注省略字节数；实时日志面板不受影响。新增裁剪、UTF-8 边界与记录路径测试。
+- **校验与占位文案双语**：结构化设置的 7 条校验错误和未知页面的占位文案接入 `internal/i18n`，英文界面下不再出现中文。
+- **状态拆分**：`store.App` 的百余个信号按视图/更新/安装/配置/项目/诊断/历史拆成内嵌子状态（`state_*.go`），`app.Field` 选择器和页面代码不变，`app.go` 从约 675 行降到约 400 行。
+- **发布链路**：`mygo.json` 配置 Gitee `releases/download/latest` 更新源与更新公钥；新增 `scripts/release.ps1`（测试 → 构建 → 可选签名 → 便携包 → 生成并上传更新文件到 Gitee 发行版）、`.github/workflows/release.yml` 和 `docs/RELEASE.md`。更新私钥不进仓库：生成在本机默认路径 `%APPDATA%\mygo\update-keys\mygo-update.key`，CI 通过 `MYGO_UPDATER_PRIVATE_KEY` 注入。
+- **文档**：README、项目状态与版本号对齐 0.2.0；补充发布流程、更新源与轮询/扫描边界的说明。
+
+### 品牌化（2026-12-14）
+
+#### 功能
 
 - **MGG 标识**：新增手写连笔「Mgg」原创标记——应用图标重绘（`resources/icon.png` + `scripts/make_icon.py`），侧栏品牌区字母「m」换成标记（`internal/view/icons/svg/mgg-mark.svg`，随主题变色）；矢量源、透明 PNG 与生成脚本入 `resources/logo/`，README 同步。
 
-## Unreleased · 2026-12-13 缺陷修复轮
+### 缺陷修复轮（2026-12-13）
 
-### 修复
+#### 修复
 
 - **失败原因被警告顶掉**：`MiseError` 不再只取 stderr 第一行。mise 先打印 WARN（缓存目录写不进、purgatory 清理失败），真正原因在其后的 `mise ERROR` 行——安装 golang 失败时横幅只显示 "tool purgatory cleanup failed: 拒绝访问"，看不到真实失败。现在优先取 `mise ERROR` 行（丢掉 `Version:` / `Run with --verbose` 尾巴，最多三行），没有 ERROR 行时退到最后一条有效输出，只剩警告时才显示警告；完整 stderr 仍进历史详情。
 - **测试隔离**：跑 `go test` 不再覆盖真实的 `%APPDATA%\mise-gui\settings.json` / `history.json`——此前 7 个执行写操作的测试没有设置临时路径，`projects_test.go` 还在 `SetSettingsPath` 之前调用了 `AddScanDir`；store 与 pages 包加 `TestMain` 兜底（重定向 `APPDATA`/`XDG_CONFIG_HOME`），真机集成测试加 `MISE_STATE_DIR`，不再往 `~/.local/state/mise/tracked-configs` 留悬挂记录。
@@ -30,14 +41,14 @@
 - **配置页编辑器**：未暂存改动时编辑器不再塌成一条细线（滚动容器里补最小高度）。
 - **设置页**：补上缺失的 `settings.aboutLine` 文案键，关于卡片不再显示键名。
 
-### 工程
+#### 工程
 
 - 回归测试 +26：stderr 错误行提取（警告在前、进度条重绘、无 ERROR 行回退）、横幅取 mise 原因而非警告、CRLF 保存、TOML 原位改写/行尾注释/时长校验、扫描停止、暂停子目录、Java 夹具、操作报错存活、静默轮询、总览确认栏、未创建徽标、清空确认、截断输出、扫描上限等。
 - 测试隔离兜底：store/pages 包 `TestMain` 重定向配置目录，集成测试重定向 `MISE_STATE_DIR`。
 
-## Unreleased · 2026-12-12 修复轮
+### 修复轮（2026-12-12）
 
-### 修复
+#### 修复
 
 - **语言设置在重启后丢失**：`LoadSettings` 先加载语言再应用主题，避免 `ApplyTheme` 保存设置时把默认 `zh` 写回；补第三次启动的回归测试。
 - **卸载并从配置移除**：`unuse` 改为按请求版本、指定 `--path` 或 `--global`，并带 `--no-prune`，不再依赖启动目录、不再移除该工具的所有请求。
@@ -66,7 +77,7 @@
 - **诊断命令**：设置页新增 `mise current` / `which` / `env -J` / `settings ls --json-extended` 面板。
 - **应用更新**：接入 MyGo Updater；发布版配置 `mygo.json` 的 `updates` 后可用。
 
-### 工程
+#### 工程
 
 - 增加 Windows CI：`go test ./...`、`go vet ./...`、`go tool mygo vet`、`go tool mygo build`。
 - 清理未使用的 client 字段、取消包装、远端列表死代码、重复注释和旧命名文档。

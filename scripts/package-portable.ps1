@@ -42,7 +42,7 @@ mise gui go $version · 便携版
 数据放在哪
 ----------
 %APPDATA%\mise-gui\settings.json   主题、语言、mise 路径、扫描目录
-%APPDATA%\mise-gui\history.json    操作历史（最多 200 条）
+%APPDATA%\mise-gui\history.json    操作历史（最多 200 条，每个输出流最多 32 KiB）
 
 删除该文件夹即恢复初始状态。
 
@@ -52,10 +52,11 @@ mise-gui-go.exe --version
 
 已知问题
 --------
-- 安装包（mise-gui-go-setup-*.exe）未签名，可能被系统拦下；请用这个便携版。
+- 通过 scripts\release.ps1 并配置证书后才签名安装包；未签名时系统可能拦下，请用这个便携版。
 - 双击多次只会有一个进程（应用自己做了单实例保护）。
+- 应用更新读取 Gitee 最新发行版的 update-windows-amd64.json；发布后可用。
 
-完整说明：https://github.com/ 的发布说明或仓库 docs/release-notes-v0.1.0.md
+完整说明：仓库 docs/PROJECT-STATUS.md 与 docs/RELEASE.md
 "@
 Set-Content -Path (Join-Path $stage 'README.txt') -Value $readme -Encoding utf8
 

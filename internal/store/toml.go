@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"mise-gui-go/internal/i18n"
 )
 
 // RuntimeSettings is the subset of [settings] the structured form edits.
@@ -148,19 +150,21 @@ func ApplyStructuredConfig(content string, rt RuntimeSettings, px ProxySettings,
 }
 
 // ValidateStructured checks the fields before anything reaches the editor.
-func ValidateStructured(rt RuntimeSettings, px ProxySettings, javaEnabled bool, aliases []JavaAlias) error {
+// lang picks the dictionary the error is written in.
+func ValidateStructured(rt RuntimeSettings, px ProxySettings, javaEnabled bool, aliases []JavaAlias, lang string) error {
+	l := i18n.Lang(lang)
 	for name, value := range map[string]string{
 		"http_timeout":                  rt.HTTPTimeout,
 		"fetch_remote_versions_timeout": rt.FetchTimeout,
 	} {
 		if value != "" && !durationValue.MatchString(value) {
-			return fmt.Errorf("%s 需要时长格式，例如 30s", name)
+			return fmt.Errorf(i18n.T(l, "config.errDuration"), name)
 		}
 	}
 	if rt.HTTPRetries != "" {
 		n, err := strconv.Atoi(rt.HTTPRetries)
 		if err != nil || n < 0 {
-			return errors.New("http_retries 必须是非负整数")
+			return errors.New(i18n.T(l, "config.errRetries"))
 		}
 	}
 	for name, value := range map[string]string{
@@ -173,21 +177,21 @@ func ValidateStructured(rt RuntimeSettings, px ProxySettings, javaEnabled bool, 
 			continue
 		}
 		if strings.ContainsAny(value, " \t\r\n") {
-			return fmt.Errorf("%s 不能包含空白字符", name)
+			return fmt.Errorf(i18n.T(l, "config.errWhitespace"), name)
 		}
 		if name != "no_proxy" && !proxyURI.MatchString(value) {
-			return fmt.Errorf("%s 需要 scheme://，例如 http://127.0.0.1:7890", name)
+			return fmt.Errorf(i18n.T(l, "config.errProxyScheme"), name)
 		}
 	}
 	if javaEnabled && len(aliases) == 0 {
-		return errors.New("启用 Java 别名后至少要保留一条映射")
+		return errors.New(i18n.T(l, "config.errAliasesRequired"))
 	}
 	for _, a := range aliases {
 		if a.Key == "" || a.Value == "" {
-			return errors.New("Java 别名不能为空")
+			return errors.New(i18n.T(l, "config.errAliasEmpty"))
 		}
 		if strings.ContainsAny(a.Key+a.Value, " \t\r\n") {
-			return errors.New("Java 别名不能包含空白字符")
+			return errors.New(i18n.T(l, "config.errAliasWhitespace"))
 		}
 	}
 	return nil

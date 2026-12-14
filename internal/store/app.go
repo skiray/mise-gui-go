@@ -16,8 +16,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
-	"mise-gui-go/internal/sysinfo"
-
 	"mise-gui-go/internal/mise"
 )
 
@@ -31,163 +29,17 @@ const (
 )
 
 // App is everything the window shows.
+//
+// The signals are grouped by the page or panel that owns them; the groups are
+// embedded so app.Field selectors keep working across the store and the views.
 type App struct {
-	// Page is the selected page of the shell.
-	Page *ui.Signal[string]
-	// Version is the app version, shown at the bottom of the sidebar.
-	Version string
-
-	// Selected names the tool whose versions the tools page shows.
-	Selected *ui.Signal[string]
-	// ToolsSplit holds the width of the tools page's list column.
-	ToolsSplit *ui.Signal[float32]
-
-	// MiseVersion is the version number mise printed ("2026.12.6");
-	// MiseVersionDetail is the rest of that line ("windows-x64 (2026-12-09)").
-	MiseVersion       *ui.Signal[string]
-	MiseVersionDetail *ui.Signal[string]
-	// MiseLatest/ MiseUpdateAvailable describe the GitHub release check.
-	MiseLatest          *ui.Signal[string]
-	MiseUpdateAvailable *ui.Signal[bool]
-	MiseUpdateBusy      *ui.Signal[bool]
-	MiseUpdateChecked   *ui.Signal[bool]
-	// AppUpdate* follow mygo.Updater for builds that configured updates.
-	AppUpdateAvailable *ui.Signal[bool]
-	AppUpdateVersion   *ui.Signal[string]
-	AppUpdateNotes     *ui.Signal[string]
-	AppUpdateBusy      *ui.Signal[bool]
-	AppUpdateChecked   *ui.Signal[bool]
-	AppUpdateError     *ui.Signal[string]
-	// MisePath is the executable the app found.
-	MisePath *ui.Signal[string]
-	// ToolCount counts tools mise knows about, VersionCount their versions.
-	ToolCount    *ui.Signal[int]
-	VersionCount *ui.Signal[int]
-	// OutdatedCount counts tools with a newer version available.
-	OutdatedCount *ui.Signal[int]
-
-	// Loading is true while the first or a refreshed read runs.
-	Loading *ui.Signal[bool]
-	// Loaded is true once a read finished, so the empty state is not shown
-	// while the window is still filling.
-	Loaded *ui.Signal[bool]
-	// Error is the message of the last failed read; "" when it succeeded.
-	// ActionError is the message of the last failed write action, kept apart
-	// so a background read cannot wipe what a failed install said.
-	Error       *ui.Signal[string]
-	ActionError *ui.Signal[string]
-	// CheckedAt is when the last read finished.
-	CheckedAt *ui.Signal[string]
-	// Notice is a short message for the user, such as a placeholder action.
-	Notice *ui.Signal[string]
-
-	// Remote holds the versions of the tool being installed from; pick one
-	// with Pick to show its command.
-	RemoteTools      *ui.Signal[string]
-	RemotePrerelease *ui.Signal[bool]
-	Pick             *ui.Signal[string]
-	// Command is the command the buttons would run, as shown to the user.
-	Command *ui.Signal[string]
-	// Preview is the dry-run output for Command.
-	Preview *ui.Signal[string]
-	// Previewing is true while the staged dry run is still running.
-	Previewing *ui.Signal[bool]
-	// PruneList is what `mise prune` would remove.
-	PruneList *ui.Signal[string]
-	// ProjectPanel names the project whose version picker is open, "" for none.
-	ProjectPanel *ui.Signal[string]
-	// MiseMissing is true when no mise executable was found.
-	MiseMissing *ui.Signal[bool]
-	// Copied is true just after the setup page copied its command.
-	Copied *ui.Signal[bool]
-	// MisePathInput is the path the user is typing in settings.
-	MisePathInput *ui.Signal[string]
-	// DiskUsage is the size of mise's installs folder in bytes; DiskBusy is
-	// true while it is being measured.
-	DiskUsage *ui.Signal[int64]
-	DiskBusy  *ui.Signal[bool]
-	// System is this machine's OS, CPU, memory and disk, for the dashboard.
-	System *ui.Signal[sysinfo.Info]
-	// Busy is the command running now; "" when idle.
-	Busy *ui.Signal[string]
-	// ActionLabel names the staged action, such as "卸载 java@21".
-	ActionLabel *ui.Signal[string]
-	// StagedTool and StagedVersion say what the staged action is about, so a
-	// follow-up button (removing it from the config too) needs no parsing.
-	StagedTool    *ui.Signal[string]
-	StagedVersion *ui.Signal[string]
-	// StagedRequest is the version as written in the config (for example "22"
-	// when the installed version is "22.24.0"), and StagedConfigPath is the
-	// config file that requested it. "Uninstall and remove from config" needs
-	// both: mise's unuse matches the request literally and must edit the same
-	// file, not whichever config happens to be loaded from the working dir.
-	StagedRequest    *ui.Signal[string]
-	StagedConfigPath *ui.Signal[string]
-	// StagedAfter is the follow-up command of a staged action, and StagedImpact
-	// names the file or directory the action writes.
-	StagedAfter  *ui.Signal[string]
-	StagedImpact *ui.Signal[string]
-	// StagedKind is the mise subcommand of the staged action, so the UI can
-	// vary by kind without parsing a translated label.
-	StagedKind *ui.Signal[string]
-	// Search filters the version list of the install panel.
-	Search *ui.Signal[string]
-	// HideInstalled hides versions that are already on disk from that list.
-	HideInstalled *ui.Signal[bool]
-	// ProjectSearch filters the project cards by name or path.
-	ProjectSearch *ui.Signal[string]
-	// PendingScanDir holds a risky scan root waiting for confirmation.
-	PendingScanDir *ui.Signal[string]
-	// Diagnostics: the tool name for which, the command, busy state and output.
-	DiagTool    *ui.Signal[string]
-	DiagBusy    *ui.Signal[bool]
-	DiagCommand *ui.Signal[string]
-	DiagOutput  *ui.Signal[string]
-	// NewTool dialog: a tool name/version the user wants to install from
-	// scratch, plus its remote version lookup.
-	NewToolOpen         *ui.Signal[bool]
-	NewToolName         *ui.Signal[string]
-	NewToolVersion      *ui.Signal[string]
-	NewToolBusy         *ui.Signal[bool]
-	NewToolError        *ui.Signal[string]
-	NewToolShowVersions *ui.Signal[bool]
-
-	// ConfigPath is the file the config page has open, ConfigDiff its staged
-	// preview, and ConfigPending whether a write waits for confirmation.
-	ConfigPath    *ui.Signal[string]
-	ConfigDiff    *ui.Signal[string]
-	ConfigPending *ui.Signal[bool]
-	// ClearHistoryPending asks the settings page's dialog to confirm before
-	// the operation record is emptied.
-	ClearHistoryPending *ui.Signal[bool]
-
-	// Structured settings dialog (global config only).
-	StructuredOpen             *ui.Signal[bool]
-	StructuredHTTPTimeout      *ui.Signal[string]
-	StructuredFetchTimeout     *ui.Signal[string]
-	StructuredHTTPRetries      *ui.Signal[string]
-	StructuredOffline          *ui.Signal[string]
-	StructuredTerminalProgress *ui.Signal[string]
-	StructuredProxyHTTP        *ui.Signal[string]
-	StructuredProxyHTTPS       *ui.Signal[string]
-	StructuredProxyAll         *ui.Signal[string]
-	StructuredProxyNo          *ui.Signal[string]
-	StructuredJavaEnabled      *ui.Signal[bool]
-	StructuredAliases          *ui.Signal[string]
-	StructuredError            *ui.Signal[string]
-
-	// Theme is the chosen appearance: "system", "dark" or "light".
-	Theme *ui.Signal[string]
-	// Lang is the UI language: "zh" or "en".
-	Lang *ui.Signal[string]
-	// Scanning reports that a project scan runs; ScanDone/ScanTotal show its
-	// progress.
-	Scanning  *ui.Signal[bool]
-	ScanDone  *ui.Signal[int]
-	ScanTotal *ui.Signal[int]
-	// ApplyTheme hands the choice to the platform. main sets it while the app
-	// runs; tests leave it nil, so the view stays testable without a backend.
-	ApplyTheme func(string)
+	ViewState
+	UpdatesState
+	InstallState
+	ConfigState
+	ProjectState
+	DiagnosticsState
+	ActivityState
 
 	// runner is what the store calls: mise.Client in the app, a fake in tests.
 	runner Runner
@@ -236,9 +88,8 @@ type App struct {
 	misePathRev      *ui.Signal[int]
 	diskLoadedAt     time.Time
 
-	history       []HistoryEntry
-	historyRev    *ui.Signal[int]
-	HistoryDetail *ui.Signal[*HistoryEntry]
+	history    []HistoryEntry
+	historyRev *ui.Signal[int]
 
 	editorState    *editor.State
 	editorOriginal string
@@ -326,101 +177,24 @@ func lastPathSegment(p string) string {
 // New returns an app in its first-run state.
 func New() *App {
 	return &App{
-		Page:                       ui.NewSignal(PageDashboard),
-		Selected:                   ui.NewSignal(""),
-		ToolsSplit:                 ui.NewSignal[float32](320),
-		MiseVersion:                ui.NewSignal(""),
-		MiseVersionDetail:          ui.NewSignal(""),
-		MiseLatest:                 ui.NewSignal(""),
-		MiseUpdateAvailable:        ui.NewSignal(false),
-		MiseUpdateBusy:             ui.NewSignal(false),
-		MiseUpdateChecked:          ui.NewSignal(false),
-		AppUpdateAvailable:         ui.NewSignal(false),
-		AppUpdateVersion:           ui.NewSignal(""),
-		AppUpdateNotes:             ui.NewSignal(""),
-		AppUpdateBusy:              ui.NewSignal(false),
-		AppUpdateChecked:           ui.NewSignal(false),
-		AppUpdateError:             ui.NewSignal(""),
-		MisePath:                   ui.NewSignal(""),
-		ToolCount:                  ui.NewSignal(0),
-		VersionCount:               ui.NewSignal(0),
-		OutdatedCount:              ui.NewSignal(0),
-		Loading:                    ui.NewSignal(false),
-		Loaded:                     ui.NewSignal(false),
-		Error:                      ui.NewSignal(""),
-		ActionError:                ui.NewSignal(""),
-		CheckedAt:                  ui.NewSignal(""),
-		Notice:                     ui.NewSignal(""),
-		RemoteTools:                ui.NewSignal(""),
-		RemotePrerelease:           ui.NewSignal(false),
-		Pick:                       ui.NewSignal(""),
-		Command:                    ui.NewSignal(""),
-		Preview:                    ui.NewSignal(""),
-		Previewing:                 ui.NewSignal(false),
-		PruneList:                  ui.NewSignal(""),
-		ProjectPanel:               ui.NewSignal(""),
-		MiseMissing:                ui.NewSignal(false),
-		Copied:                     ui.NewSignal(false),
-		MisePathInput:              ui.NewSignal(""),
-		DiskUsage:                  ui.NewSignal[int64](0),
-		DiskBusy:                   ui.NewSignal(false),
-		System:                     ui.NewSignal(sysinfo.Info{}),
-		misePathRev:                ui.NewSignal(0),
-		Busy:                       ui.NewSignal(""),
-		ActionLabel:                ui.NewSignal(""),
-		StagedTool:                 ui.NewSignal(""),
-		StagedVersion:              ui.NewSignal(""),
-		StagedRequest:              ui.NewSignal(""),
-		StagedConfigPath:           ui.NewSignal(""),
-		StagedAfter:                ui.NewSignal(""),
-		StagedImpact:               ui.NewSignal(""),
-		StagedKind:                 ui.NewSignal(""),
-		Search:                     ui.NewSignal(""),
-		HideInstalled:              ui.NewSignal(false),
-		ProjectSearch:              ui.NewSignal(""),
-		PendingScanDir:             ui.NewSignal(""),
-		NewToolOpen:                ui.NewSignal(false),
-		NewToolName:                ui.NewSignal(""),
-		NewToolVersion:             ui.NewSignal(""),
-		NewToolBusy:                ui.NewSignal(false),
-		NewToolError:               ui.NewSignal(""),
-		NewToolShowVersions:        ui.NewSignal(false),
-		DiagTool:                   ui.NewSignal(""),
-		DiagBusy:                   ui.NewSignal(false),
-		DiagCommand:                ui.NewSignal(""),
-		DiagOutput:                 ui.NewSignal(""),
-		ConfigPath:                 ui.NewSignal(""),
-		ConfigDiff:                 ui.NewSignal(""),
-		ConfigPending:              ui.NewSignal(false),
-		ClearHistoryPending:        ui.NewSignal(false),
-		StructuredOpen:             ui.NewSignal(false),
-		StructuredHTTPTimeout:      ui.NewSignal(""),
-		StructuredFetchTimeout:     ui.NewSignal(""),
-		StructuredHTTPRetries:      ui.NewSignal(""),
-		StructuredOffline:          ui.NewSignal(""),
-		StructuredTerminalProgress: ui.NewSignal(""),
-		StructuredProxyHTTP:        ui.NewSignal(""),
-		StructuredProxyHTTPS:       ui.NewSignal(""),
-		StructuredProxyAll:         ui.NewSignal(""),
-		StructuredProxyNo:          ui.NewSignal(""),
-		StructuredJavaEnabled:      ui.NewSignal(false),
-		StructuredAliases:          ui.NewSignal(""),
-		StructuredError:            ui.NewSignal(""),
-		configRev:                  ui.NewSignal(0),
-		configTargetsRev:           ui.NewSignal(0),
-		Theme:                      ui.NewSignal(ThemeSystem),
-		Lang:                       ui.NewSignal("zh"),
-		Scanning:                   ui.NewSignal(false),
-		ScanDone:                   ui.NewSignal(0),
-		ScanTotal:                  ui.NewSignal(0),
-		rev:                        ui.NewSignal(0),
-		remoteRev:                  ui.NewSignal(0),
-		logRev:                     ui.NewSignal(0),
-		projectsRev:                ui.NewSignal(0),
-		scanDirsRev:                ui.NewSignal(0),
-		historyRev:                 ui.NewSignal(0),
-		newToolRev:                 ui.NewSignal(0),
-		HistoryDetail:              ui.NewSignal[*HistoryEntry](nil),
+		ViewState:        newViewState(),
+		UpdatesState:     newUpdatesState(),
+		InstallState:     newInstallState(),
+		ConfigState:      newConfigState(),
+		ProjectState:     newProjectState(),
+		DiagnosticsState: newDiagnosticsState(),
+		ActivityState:    newActivityState(),
+
+		misePathRev:      ui.NewSignal(0),
+		configRev:        ui.NewSignal(0),
+		configTargetsRev: ui.NewSignal(0),
+		rev:              ui.NewSignal(0),
+		remoteRev:        ui.NewSignal(0),
+		logRev:           ui.NewSignal(0),
+		projectsRev:      ui.NewSignal(0),
+		scanDirsRev:      ui.NewSignal(0),
+		historyRev:       ui.NewSignal(0),
+		newToolRev:       ui.NewSignal(0),
 	}
 }
 
