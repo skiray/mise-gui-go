@@ -3,13 +3,14 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 )
 
 func TestBuildInfoNamesBothVersions(t *testing.T) {
 	got := buildInfo()
-	for _, want := range []string{"mise gui go " + version, "MyGo", "windows"} {
+	for _, want := range []string{"mise gui go " + version, "MyGo", runtime.GOOS} {
 		if !strings.Contains(got, want) {
 			t.Errorf("buildInfo() = %q, missing %q", got, want)
 		}

@@ -199,9 +199,9 @@ func toolDetail(app *store.App) {
 			// The versions scroll on their own: a long list does not push
 			// the pane's head out of sight.
 			ui.ScrollView().Style(s.Grow(1)).Children(func() {
-				if app.RemoteTools.Get() == tool.Name {
+				ui.Show(func() bool { return app.RemoteTools.Get() == tool.Name }, func() {
 					installPanel(app, tool.Name)
-				}
+				})
 
 				ui.Text(app.T("tools.versions")).Style(paneTitle)
 				if len(tool.Versions) == 0 {

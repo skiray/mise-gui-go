@@ -1,6 +1,8 @@
-# 发布流程（0.2.0）
+# 发布流程（0.3.0）
 
 本文记录 Windows 版从版本号到 Gitee 发行版的步骤、签名/更新密钥和升级 MyGo 后的回归清单。
+
+> 本文的自动化步骤目前只覆盖 Windows 发布；macOS 的签名、公证、DMG 与发布脚本见文末「macOS 发布（待补）」。
 
 ## 当前更新链路
 
@@ -115,3 +117,18 @@ pwsh -File scripts/check-single-instance.ps1   # 需要桌面会话
 - 托盘/窗口关闭行为、深/浅色切换和语言切换正常；
 - 工具安装、切换全局/项目版本、卸载、项目扫描、配置保存各走一遍；
 - 更新包能被上一版本发现、验签、安装并重启（至少用预发布或测试源验证一次）。
+
+## macOS 发布（待补）
+
+macOS 运行时已适配，本地分包与启动方式见 README 与 [PROJECT-STATUS.md](PROJECT-STATUS.md)。
+对外发布前还需要：
+
+1. **签名与公证**：在 `mygo.json` 配置 `macos.signingIdentity`（Developer ID Application）与
+   `macos.notarize`，并准备公证凭据。当前本机构建是 ad-hoc 签名，分发给其他 Mac 时会被 Gatekeeper 拦。
+2. **验证完整应用包与 DMG**：在正常桌面会话运行 `go tool mygo build`
+   （或 `-platform darwin/universal` 出通用包），确认 `build/mise-gui-go-<版本>-arm64.dmg`
+   能生成、挂载、拖入 Applications 并启动；本轮在受限会话里 `hdiutil create` 被拒绝，未完成验证。
+3. **扩展发布脚本**：`scripts/release.ps1` 与 `.github/workflows/release.yml` 目前只处理 Windows 产物。
+   需要另写或在脚本里补 macOS 分支：构建 → 签名/公证 → 打包 → 上传 Gitee 发行版，
+   并附上 `MYGO_UPDATER_PRIVATE_KEY` 生成的 `update-darwin-arm64.json` 等更新文件。
+4. **验证更新链路**：从上一版本在 macOS 上检查更新、验签、下载、重启，确认 Gitee 的 darwin 更新清单可达。

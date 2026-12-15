@@ -271,18 +271,23 @@ func pageArea(app *store.App) {
 			// The page itself scrolls: windows shrink, and the dashboard is
 			// tall.
 			ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-				switch app.Page.Get() {
-				case store.PageDashboard:
-					pages.Dashboard(app)
-				case store.PageProjects:
-					pages.Projects(app)
-				case store.PageConfig:
-					pages.Config(app)
-				case store.PageSettings:
-					pages.Settings(app)
-				default:
-					pages.Placeholder(app, app.Page.Get())
-				}
+				// Dynamic directly around the read: the scroll view's
+				// children builder runs once, so the page switch has to
+				// follow Page itself.
+				ui.Dynamic(func() {
+					switch app.Page.Get() {
+					case store.PageDashboard:
+						pages.Dashboard(app)
+					case store.PageProjects:
+						pages.Projects(app)
+					case store.PageConfig:
+						pages.Config(app)
+					case store.PageSettings:
+						pages.Settings(app)
+					default:
+						pages.Placeholder(app, app.Page.Get())
+					}
+				})
 			})
 		})
 	})

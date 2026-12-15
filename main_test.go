@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"mise-gui-go/internal/mise"
 	"mise-gui-go/internal/store"
 	"mise-gui-go/internal/view/shell"
 )
@@ -136,7 +137,7 @@ func TestSetupReplacesPagesWhenMiseMissing(t *testing.T) {
 	app.MiseMissing.Set(true)
 	tt := ui.NewTester(func() { shell.View(app) }, 1280, 820)
 
-	for _, want := range []string{"未检测到 mise", "winget install --id jdx.mise --exact", "我已安装，重新检测"} {
+	for _, want := range []string{"未检测到 mise", mise.InstallCommand(), "我已安装，重新检测"} {
 		if !tt.HasText(want) {
 			t.Errorf("the shell does not show %q; texts: %v", want, tt.Texts())
 		}

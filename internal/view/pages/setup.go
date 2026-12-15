@@ -1,16 +1,31 @@
 package pages
 
 import (
+	"runtime"
+
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"mise-gui-go/internal/mise"
 	"mise-gui-go/internal/store"
 	"mise-gui-go/internal/view/theme"
 )
 
 // setupCommand is what the guidance page tells the user to run.
-const setupCommand = "winget install --id jdx.mise --exact"
+func setupCommand() string { return mise.InstallCommand() }
+
+// setupManualKey names the platform-specific paragraph under the command.
+func setupManualKey(goos string) string {
+	switch goos {
+	case "windows":
+		return "setup.manualWindows"
+	case "darwin":
+		return "setup.manualMac"
+	default:
+		return "setup.manualUnix"
+	}
+}
 
 const (
 	docsURL     = "https://mise.jdx.dev/installing-mise.html"
@@ -46,19 +61,19 @@ func setupView(app *store.App) {
 			ui.Text(app.T("setup.intro")).Style(body)
 
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3), s.AlignSelf(s.Center)).Children(func() {
-				ui.Text(setupCommand).Style(s.Of(mono, s.TextColor(theme.Info), s.Grow(1)))
+				ui.Text(setupCommand()).Style(s.Of(mono, s.TextColor(theme.Info), s.Grow(1)))
 				ui.Button(func() string {
 					if app.Copied.Get() {
 						return app.T("setup.copied")
 					}
 					return app.T("setup.copy")
 				}).Style(actionButton).OnClick(func() {
-					ui.Current().Clipboard().SetText(setupCommand)
+					ui.Current().Clipboard().SetText(setupCommand())
 					app.Copied.Set(true)
 				})
 			})
 
-			ui.Text(app.T("setup.manual")).
+			ui.Text(app.T(setupManualKey(runtime.GOOS))).
 				Style(s.Of(body, s.FontSize(theme.SizeCaption), s.TextColor(theme.TextMuted)))
 
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.Space3)).Children(func() {

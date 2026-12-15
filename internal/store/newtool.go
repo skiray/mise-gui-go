@@ -48,7 +48,7 @@ func (a *App) LookupNewToolVersions() {
 	}
 	runner, err := a.run()
 	if err != nil {
-		a.NewToolError.Set(a.T("notice.notFound"))
+		a.NewToolError.Set(a.notFound())
 		return
 	}
 	c := ui.Current()

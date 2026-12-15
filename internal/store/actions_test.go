@@ -137,7 +137,14 @@ func waitFor(t *testing.T, tt *ui.Tester, cond func() bool) {
 	t.Helper()
 	// Real-mise acceptance tests run beside other packages; a loaded machine
 	// can take longer than the old 3 s without meaning failure.
-	deadline := time.Now().Add(10 * time.Second)
+	waitForWithin(t, tt, 10*time.Second, cond)
+}
+
+// waitForWithin is waitFor with an explicit limit. The real-mise tests use a
+// longer one: on macOS each mise call may do a version check before answering.
+func waitForWithin(t *testing.T, tt *ui.Tester, timeout time.Duration, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
 		if cond() {
 			return

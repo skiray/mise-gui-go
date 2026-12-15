@@ -84,7 +84,7 @@ func (a *App) RescanProject(dir string) {
 	c := ui.Current()
 	runner, err := a.run()
 	if err != nil {
-		c.Post(func() { a.Error.Set(a.T("notice.notFound")) })
+		c.Post(func() { a.Error.Set(a.notFound()) })
 		return
 	}
 	var target project.Project
@@ -172,7 +172,7 @@ func (a *App) ScanProjects() {
 	c := ui.Current()
 	runner, err := a.run()
 	if err != nil {
-		c.Post(func() { a.Error.Set(a.T("notice.notFound")) })
+		c.Post(func() { a.Error.Set(a.notFound()) })
 		return
 	}
 	roots := a.EnabledScanDirs()

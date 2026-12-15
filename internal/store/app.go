@@ -295,7 +295,7 @@ func (a *App) load(quiet bool) {
 			a.quietRefresh.Store(false)
 		}
 		c.Post(func() {
-			a.Error.Set(a.T("notice.notFound"))
+			a.Error.Set(a.notFound())
 			a.MiseMissing.Set(true)
 			a.Loaded.Set(true)
 		})

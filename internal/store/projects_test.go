@@ -244,11 +244,14 @@ func TestScanProjectsRunsFourAtATime(t *testing.T) {
 func TestSettingsRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "mise-gui", "settings.json")
+	// A real absolute path on this OS: the stored value is compared
+	// literally, and Windows-style strings are not paths on macOS.
+	scanDir := filepath.Join(t.TempDir(), "work")
 
 	app := New()
 	app.SetSettingsPath(path)
 	app.ApplyTheme = func(choice string) { _ = app.SaveSettings() }
-	app.AddScanDir(`D:\work`)
+	app.AddScanDir(scanDir)
 	app.SetTheme(ThemeDark)
 	app.SetLang("en")
 
@@ -256,7 +259,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 	again.SetSettingsPath(path)
 	again.LoadSettings()
 
-	if got := again.ScanDirs(); len(got) != 1 || got[0] != `D:\work` {
+	if got := again.ScanDirs(); len(got) != 1 || got[0] != scanDir {
 		t.Errorf("scan dirs = %v", got)
 	}
 	if got := again.Theme.Peek(); got != ThemeDark {
@@ -281,7 +284,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 		t.Errorf("stored settings lost the language: %s", b)
 	}
 
-	again.RemoveScanDir(`D:\work`)
+	again.RemoveScanDir(scanDir)
 	if got := again.ScanDirs(); len(got) != 0 {
 		t.Errorf("scan dirs after remove = %v", got)
 	}

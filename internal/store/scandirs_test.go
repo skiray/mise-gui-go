@@ -3,6 +3,7 @@ package store
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -27,8 +28,18 @@ func TestScanDirsDedupPauseAndPersistence(t *testing.T) {
 	if got := app.ScanDirs(); len(got) != 1 || got[0] != parent {
 		t.Fatalf("child not folded into parent: %v", got)
 	}
-	if got := ScanDirRisk(`C:\`); got != "driveRoot" {
-		t.Errorf("C:\\ risk = %q", got)
+	switch runtime.GOOS {
+	case "windows":
+		if got := ScanDirRisk(`C:\`); got != "driveRoot" {
+			t.Errorf("C:\\ risk = %q", got)
+		}
+		if got := ScanDirRisk(`\\server\share`); got != "uncRoot" {
+			t.Errorf("UNC risk = %q", got)
+		}
+	case "darwin":
+		if got := ScanDirRisk("/Volumes/Macintosh HD"); got != "volumeRoot" {
+			t.Errorf("/Volumes risk = %q", got)
+		}
 	}
 	if got := ScanDirRisk("/"); got != "systemRoot" {
 		t.Errorf("/ risk = %q", got)

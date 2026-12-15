@@ -34,7 +34,7 @@ func (a *App) RunDiagnostic(kind string) {
 	}
 	runner, err := a.run()
 	if err != nil {
-		a.DiagOutput.Set(a.T("notice.notFound"))
+		a.DiagOutput.Set(a.notFound())
 		return
 	}
 	c := ui.Current()

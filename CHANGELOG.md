@@ -1,8 +1,24 @@
 # Changelog
 
-版本号与 `mygo.json` 保持一致（当前 `0.2.0`）。日期为本地时间（Asia/Shanghai）。
+版本号与 `mygo.json` 保持一致（当前 `0.3.0`）。日期为本地时间（Asia/Shanghai）。
 
-## 0.2.0 · 2026-12-14
+## 0.3.0 · 2026-12-15
+
+### macOS 适配（2026-12-15）
+
+#### 修复
+
+- **找不到 mise**：定位候选按平台拆分（`platform_windows.go` / `platform_unix.go`）。macOS 依次尝试 PATH、`~/.local/bin/mise`、`/opt/homebrew/bin/mise`、`/usr/local/bin/mise`，不再拼 Windows 的 `.exe` 路径；Windows 原有候选不变。
+- **系统信息卡为空**：新增 `sysinfo_darwin.go`，用 `sysctl` 读 macOS 版本、Build、CPU、内存，用 `statfs` 读数据卷磁盘；可用内存为 free/speculative/purgeable/inactive 页的估算。非 Windows、非 macOS 仍走原兜底。
+- **取消不杀进程树**：Unix 上 mise 命令以独立进程组启动（`Setpgid`），取消或超时后 `kill(-pid, SIGKILL)` 结束整棵进程树；新增 `TestCancelKillsProcessTree`。
+- **安装引导写死 Windows**：引导页命令按平台给出（macOS/Unix 为 `curl https://mise.run | sh`，Windows 仍为 winget）；手动安装说明拆分为 `setup.manualWindows/Mac/Unix`；设置页路径占位符与“未检测到 mise”提示也按平台生成。
+- **`mygo vet` 报 3 处视图读取**：工具页安装面板和外壳页切换改由 `ui.Show` / `ui.Dynamic` 直接跟随信号（narrow-window 改动引入），恢复 0 报告。
+
+#### 工程
+
+- **跨平台测试**：`version_test` 改按 `runtime.GOOS`；settings 往返测试用本机绝对路径；盘符/UNC/卷根断言按 GOOS 分支；真机 `install`/`use` 验收测试统一要求 `MISE_GUI_ACCEPTANCE=1`，`waitFor` 增加显式超时（真机读取 60s）；新增 macOS 定位、sysinfo 与进程树测试。
+- **本机验收（macOS 27.2.1 / arm64）**：`go test ./...`、`go vet ./...`（darwin 与 `GOOS=windows`）、`go tool mygo vet`、`go tool mygo build -skip-dmg` 通过；`build/darwin-arm64/mise-gui-go.app`（14.7 MB，ad-hoc 签名，最低 macOS 13.0）`--version` 与启动冒烟通过，二次启动立即退出、首实例保持运行。完整 `mygo build` 的 DMG 步骤在本会话沙箱中被 `hdiutil` 拒绝（“操作不被允许”）。
+- **CI**：`test.yml` 增加 `macos-latest` job（test / vet / mygo vet / mygo build -skip-dmg）。
 
 ### 界面与弹性布局（2026-12-15）
 
@@ -21,7 +37,9 @@
 
 ### macOS 可移植性调查（2026-12-15）
 
-- **调查，未改动代码**：macOS 的交叉编译与打包已验证可行——`darwin/arm64`、`darwin/amd64` 均编译通过，`go vet` 在 darwin 下零报告，`mygo build -platform darwin/universal` 从 Windows 上成功产出 `mise-gui-go.app`（30.4 MB）。但运行时仍有四处平台假设：找不到 mise（`locate.go` 用 `LOCALAPPDATA`/`USERPROFILE` 拼 `.exe` 路径）、仪表盘系统卡只有架构（`sysinfo_other.go` 只返回 `Arch`）、取消操作只杀父进程不杀进程树、引导页文案写死 winget。分发还需 Developer ID 签名与公证。结论与实测数据记入 `docs/MACOS.md`。
+- **调查，未改动代码**：macOS 的交叉编译与打包已验证可行——`darwin/arm64`、`darwin/amd64` 均编译通过，`go vet` 在 darwin 下零报告，`mygo build -platform darwin/universal` 从 Windows 上成功产出 `mise-gui-go.app`（30.4 MB）。但运行时仍有四处平台假设：找不到 mise（`locate.go` 用 `LOCALAPPDATA`/`USERPROFILE` 拼 `.exe` 路径）、仪表盘系统卡只有架构（`sysinfo_other.go` 只返回 `Arch`）、取消操作只杀父进程不杀进程树、引导页文案写死 winget。分发还需 Developer ID 签名与公证。这四处假设随后在 2026-12-15 的「macOS 适配」小节中修复。
+
+## 0.2.0 · 2026-12-14
 
 ### 稳健性与发布准备（2026-12-14）
 

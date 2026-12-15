@@ -5,6 +5,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"mise-gui-go/internal/mise"
 	"mise-gui-go/internal/store"
 	"mise-gui-go/internal/view/theme"
 )
@@ -94,7 +95,7 @@ func settingsView(app *store.App) {
 				// where the window is narrow; the field takes what is left.
 				ui.Row().Style(s.Of(settingRow, s.Wrap(true))).Children(func() {
 					ui.TextInput(app.MisePathInput).
-						Placeholder(`C:\Users\you\.local\bin\mise.exe`).
+						Placeholder(mise.ExamplePath()).
 						Style(s.Grow(1), s.MinWidth(160))
 					ui.Button(app.T("settings.misePathBrowse")).Style(actionButton).OnClick(func() {
 						browseMisePath(app)

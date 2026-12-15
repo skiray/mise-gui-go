@@ -3,11 +3,11 @@ package mise
 import (
 	"os"
 	"os/exec"
-	"path/filepath"
 )
 
 // Locate finds the mise executable. The order is the documented one: PATH
-// first, then the places the usual installers put it on Windows.
+// first, then the places the usual installers put it on this platform (see
+// locateCandidates in platform_windows.go / platform_unix.go).
 func Locate() (string, error) {
 	if p, err := exec.LookPath("mise"); err == nil {
 		return p, nil
@@ -21,20 +21,6 @@ func Locate() (string, error) {
 		}
 	}
 	return "", ErrNotLocated
-}
-
-// locateCandidates lists where mise may sit when it is not on PATH.
-func locateCandidates() []string {
-	local := os.Getenv("LOCALAPPDATA")
-	profile := os.Getenv("USERPROFILE")
-	return []string{
-		// winget shims its packages' commands here.
-		filepath.Join(local, "Microsoft", "WinGet", "Links", "mise.exe"),
-		// the install script's default.
-		filepath.Join(profile, ".local", "bin", "mise.exe"),
-		// a manual "Programs" install.
-		filepath.Join(local, "Programs", "mise", "mise.exe"),
-	}
 }
 
 // Client runs mise. Build one with New; the zero value is not usable.

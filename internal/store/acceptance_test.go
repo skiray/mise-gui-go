@@ -29,6 +29,16 @@ func acceptanceClient(t *testing.T) *mise.Client {
 	return c
 }
 
+// acceptanceWrites skips a test that runs a real mise install or use. Those
+// commands write into the machine's mise data directory; they must be asked
+// for explicitly, like the destructive upgrade test.
+func acceptanceWrites(t *testing.T) {
+	t.Helper()
+	if os.Getenv("MISE_GUI_ACCEPTANCE") != "1" {
+		t.Skip("set MISE_GUI_ACCEPTANCE=1 to run tests that install or change mise versions")
+	}
+}
+
 // TestAcceptanceLSMatchesMise checks the listing the app shows against the JSON
 // mise printed: same tools, same version counts.
 func TestAcceptanceLSMatchesMise(t *testing.T) {
@@ -63,7 +73,7 @@ func TestAcceptanceLSMatchesMise(t *testing.T) {
 	if err := tt.Click("load"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, tt, func() bool { return !app.Loading.Peek() && app.Loaded.Peek() })
+	waitForWithin(t, tt, 60*time.Second, func() bool { return !app.Loading.Peek() && app.Loaded.Peek() })
 
 	if got, want := app.ToolCount.Peek(), len(direct); got != want {
 		t.Errorf("dashboard tool count = %d, mise lists %d", got, want)
@@ -80,6 +90,7 @@ func TestAcceptanceLSMatchesMise(t *testing.T) {
 // TestAcceptanceInstallIsIdempotent installs a version that is already there:
 // mise must say so without failing.
 func TestAcceptanceInstallIsIdempotent(t *testing.T) {
+	acceptanceWrites(t)
 	c := acceptanceClient(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
@@ -115,6 +126,7 @@ func TestAcceptanceInstallIsIdempotent(t *testing.T) {
 // TestAcceptanceInstallUnknownVersionFails checks the error path: a version
 // that cannot exist must fail with mise's own words.
 func TestAcceptanceInstallUnknownVersionFails(t *testing.T) {
+	acceptanceWrites(t)
 	c := acceptanceClient(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -139,6 +151,7 @@ func TestAcceptanceInstallUnknownVersionFails(t *testing.T) {
 // "set for project" button: one project's config changes, the global one does
 // not.
 func TestAcceptanceUseInProjectTouchesOnlyThatProject(t *testing.T) {
+	acceptanceWrites(t)
 	c := acceptanceClient(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -262,7 +275,7 @@ func TestAcceptancePinnedPathIsUsed(t *testing.T) {
 	if err := tt.Click("pin"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, tt, func() bool { return app.Loaded.Peek() && !app.Loading.Peek() })
+	waitForWithin(t, tt, 60*time.Second, func() bool { return app.Loaded.Peek() && !app.Loading.Peek() })
 
 	if got := app.MisePath.Peek(); got != c.Path {
 		t.Errorf("the app reads %q, want the pinned %q", got, c.Path)
@@ -288,7 +301,7 @@ func TestAcceptanceDiskUsageIsReal(t *testing.T) {
 	if err := tt.Click("measure"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, tt, func() bool { return !app.DiskBusy.Peek() && app.DiskUsage.Peek() > 0 })
+	waitForWithin(t, tt, 30*time.Second, func() bool { return !app.DiskBusy.Peek() && app.DiskUsage.Peek() > 0 })
 
 	t.Logf("%s in %s", HumanBytes(app.DiskUsage.Peek()), mise.InstallsDir())
 }

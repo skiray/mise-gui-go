@@ -105,7 +105,7 @@
 
 | 能力 | 参考 | 本项目 |
 |---|---|---|
-| 检查新版本 | ✅ GitHub `tags?per_page=1` + 语义比较 + 取 release body | ✅ 仪表盘接入 MyGo Updater；`updates` 指向 Gitee 最新发行版（0.2.0 更新资产发布后生效） |
+| 检查新版本 | ✅ GitHub `tags?per_page=1` + 语义比较 + 取 release body | ✅ 仪表盘接入 MyGo Updater；`updates` 指向 Gitee 最新发行版（0.3.0 更新资产发布后生效） |
 | 提示方式 | ✅ 启动后弹一次对话框，「稍后再说」/「前往 GitHub 下载」 | ◐ 仪表盘卡片，不自动弹窗 |
 | 自动下载安装 | ❌ 都没有（点开浏览器） | ✅ MyGo Updater 支持 Ed25519 签名的自更新；发布包内置更新公钥 |
 

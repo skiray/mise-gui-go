@@ -1,7 +1,7 @@
 {
   "name": "mise-gui-go",
   "identifier": "app.miseguigo",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "out": "build",
   "updates": {
     "publicKey": "2d70wCjOswlQ+yOZCsYBIix7Zao9di+hPfC+N7XYX3I=",

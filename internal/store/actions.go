@@ -97,7 +97,7 @@ func (a *App) LoadRemote(tool string) {
 	if err != nil {
 		c.Post(func() {
 			if a.remoteID.Load() == id {
-				a.Error.Set(a.T("notice.notFound"))
+				a.Error.Set(a.notFound())
 			}
 		})
 		return
@@ -152,7 +152,7 @@ func (a *App) prepare(label, notice string, after []string, args ...string) {
 	a.Previewing.Set(false)
 	runner, err := a.run()
 	if err != nil {
-		a.Error.Set(a.T("notice.notFound"))
+		a.Error.Set(a.notFound())
 		return
 	}
 	p := &pending{label: label, args: args, after: after, notice: notice}
@@ -260,7 +260,7 @@ func (a *App) RunPrepared() {
 	c := ui.Current()
 	runner, err := a.run()
 	if err != nil {
-		a.Error.Set(a.T("notice.notFound"))
+		a.Error.Set(a.notFound())
 		return
 	}
 
@@ -534,7 +534,7 @@ func (a *App) LoadPrunable() {
 	if err != nil {
 		c.Post(func() {
 			if a.pruneID.Load() == id {
-				a.Error.Set(a.T("notice.notFound"))
+				a.Error.Set(a.notFound())
 			}
 		})
 		return

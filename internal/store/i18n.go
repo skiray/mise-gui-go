@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"mise-gui-go/internal/i18n"
+	"mise-gui-go/internal/mise"
 )
 
 // T translates a UI key in the current language.
@@ -13,6 +14,12 @@ import (
 func (a *App) T(key string, args ...any) string {
 	lang := i18n.Lang(a.Lang.Get())
 	return i18n.T(lang, key, args...)
+}
+
+// notFound is the message shown whenever mise cannot be located: it carries
+// the install command for this platform.
+func (a *App) notFound() string {
+	return a.T("notice.notFound", mise.InstallCommand())
 }
 
 // SetLang records the chosen language and saves it.

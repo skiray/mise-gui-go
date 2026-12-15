@@ -1,6 +1,6 @@
 # mise gui go
 
-Windows 上 mise 的图形化前端：看清本机装了哪些工具链、哪些项目覆盖了全局版本，并完成安装、切换、卸载。
+Windows 与 macOS 上 mise 的图形化前端：看清本机装了哪些工具链、哪些项目覆盖了全局版本，并完成安装、切换、卸载。
 
 改动记录：[CHANGELOG.md](CHANGELOG.md) · 项目状态/验收：[docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) · 发布流程：[docs/RELEASE.md](docs/RELEASE.md) · 参考项目对比：[docs/feature-gap-vs-mise_gui.md](docs/feature-gap-vs-mise_gui.md)
 
@@ -9,7 +9,9 @@ Windows 上 mise 的图形化前端：看清本机装了哪些工具链、哪些
 > 仓库内的当前约定以 CHANGELOG、项目状态与参考项目对比为准。
 
 **拿到成品**：`build/windows-amd64/mise-gui-go.exe`（16.0 MB，双击即用），或
-`build/mise-gui-go-0.2.0-portable.zip`（6.8 MB，解压即用）。
+`build/mise-gui-go-0.3.0-portable.zip`（6.8 MB，解压即用）。
+
+**macOS 成品**：`build/darwin-arm64/mise-gui-go.app`（14.7 MB，ad-hoc 签名，可直接打开；正式分发需要 Developer ID 签名与公证，见 [docs/RELEASE.md](docs/RELEASE.md) 的 macOS 发布小节）。
 
 ## 参考项目：likaia/mise_gui
 
@@ -20,12 +22,12 @@ Windows 上 mise 的图形化前端：看清本机装了哪些工具链、哪些
 ## 发布说明
 
 - 当前提供 **便携版**，解压即可运行，不需要 Go/Node 等运行时。
-- 默认本机构建出的安装包 `mise-gui-go-setup-0.2.0-amd64.exe` **未签名**，可能被系统拦下；
+- 默认本机构建出的安装包 `mise-gui-go-setup-0.3.0-amd64.exe` **未签名**，可能被系统拦下；
   正式发布通过 `scripts/release.ps1` 提供代码签名证书后签名（见 [docs/RELEASE.md](docs/RELEASE.md)）。
 - **应用自身更新（0.2.0 起）**：读取 Gitee 最新发行版的
   `update-windows-amd64.json`；需要先按发布流程上传更新清单与更新包。
-- 需要 Windows 10/11 x64、mise；安装/升级工具时需要网络。
-- 数据保存在 `%APPDATA%\mise-gui\`：`settings.json`（主题、语言、mise 路径、扫描目录）、`history.json`（操作历史，最多 200 条，每个输出流最多保存 32 KiB）。
+- 需要 Windows 10/11 x64 或 macOS 13+、mise；安装/升级工具时需要网络。
+- 数据保存在 `%APPDATA%\mise-gui\`（macOS 为 `~/Library/Application Support/mise-gui/`）：`settings.json`（主题、语言、mise 路径、扫描目录）、`history.json`（操作历史，最多 200 条，每个输出流最多保存 32 KiB）。
 - 出问题时运行 `mise-gui-go.exe --version`，会打印应用版本、MyGo 版本和平台。
 
 ## 从零到能用（三分钟）
@@ -34,11 +36,19 @@ Windows 上 mise 的图形化前端：看清本机装了哪些工具链、哪些
 # 1. 装 mise（装过就跳过；winget 不通时用 zip 手动装，见下）
 winget install --id jdx.mise --exact
 
-# 2. 打包并取走便携版（开发者）；使用者直接解压 mise-gui-go-0.2.0-portable.zip
+# 2. 打包并取走便携版（开发者）；使用者直接解压 mise-gui-go-0.3.0-portable.zip
 go tool mygo build
 pwsh -File scripts/package-portable.ps1
 
 # 3. 双击 mise-gui-go.exe
+```
+
+macOS：
+
+```sh
+curl https://mise.run | sh          # 或 brew install mise
+go tool mygo build -skip-dmg        # 产出 build/darwin-arm64/mise-gui-go.app；去掉 -skip-dmg 会顺带生成 .dmg
+open build/darwin-arm64/mise-gui-go.app
 ```
 
 第一次打开时：
@@ -74,17 +84,21 @@ pwsh -File scripts/package-portable.ps1
 | MyGo | v1.0.0-beta.12（`go.mod` 里用 `tool` 指令锁定） | 由 `go tool mygo` 提供 |
 | mise | 2026.12.6 | `C:\Users\user\.local\bin\mise.exe` |
 
+macOS 已在 macOS 27.2.1 / arm64、Go 1.27.5、mise 2026.12.6 上验证（定位、系统信息、取消、测试与构建）。
+
 ## 常用命令
 
 ```powershell
 go tool mygo dev      # 开发模式（热重载）
-go tool mygo build    # 打包到 build/windows-amd64/
+go tool mygo build    # 打包到 build/<平台>/（Windows: windows-amd64；macOS: darwin-arm64）
 go test ./...         # 单元测试 + 视图测试（不建窗口）
 go tool mygo vet      # go vet + 原生 UI 检查（必须 0 报告）
 pwsh -File scripts/package-portable.ps1   # 生成便携版 zip
 pwsh -File scripts/release.ps1            # 测试 + 构建 + 签名 + 发布到 Gitee 发行版
 pwsh -File scripts/check-single-instance.ps1  # 升级 MyGo 后人工验收单实例
 ```
+
+会真正执行 `mise install` / `use` / `upgrade` 的验收测试默认跳过，需要显式设置 `MISE_GUI_ACCEPTANCE=1`（PowerShell：`$env:MISE_GUI_ACCEPTANCE = "1"`）。它们会改动本机 mise 的安装目录。
 
 ## 目录
 
@@ -137,6 +151,7 @@ testdata/               真机抓的 mise JSON 夹具，见 testdata/README.md
 - **首次运行指导**：找不到 mise 时整个界面换成引导页——安装命令 + 一键复制（真剪贴板，测试断言过）+「重新检测」+「打开安装文档/下载页」，并提示中国大陆可用 zip 手动安装 ✅
 - **细节**：安装列表标记「已安装」避免重复安装；失败的操作在总览最近记录里直接显示 mise 的原因 ✅
 - **0.2.0 稳健性**：项目扫描单目录达到 5000 项上限时返回 `ErrLimitReached`，不再静默截断；结构化设置校验与占位页接入中英文；`store.App` 信号按领域拆为内嵌子状态；历史输出按字节限额保存 ✅
+- **0.3.0 macOS 适配**：mise 定位（PATH → `~/.local/bin` → `/opt/homebrew/bin` → `/usr/local/bin`，不再拼 `.exe`）、系统信息卡（`sysctl`/`statfs` 读版本、CPU、内存与数据卷磁盘）、取消时杀整个进程组、平台化安装命令与引导文案；跨平台测试与真机验收门禁同步修正。本机 macOS arm64 上 `go test ./...`、`go vet ./...`、`go tool mygo vet`、`go tool mygo build -skip-dmg` 与 `.app` 启动冒烟通过 ✅
 
 ## 单实例：一处与规格书不同的实现
 
