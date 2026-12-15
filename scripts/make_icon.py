@@ -7,6 +7,8 @@ stroked on a 4x supersampled canvas, then downscaled for smooth edges.
 Run to regenerate resources/icon.png (1024x1024).
 """
 
+import os
+
 from PIL import Image, ImageDraw
 
 SIZE = 1024
@@ -108,7 +110,9 @@ def main():
     img.putalpha(mask)
 
     out = img.resize((SIZE, SIZE), Image.LANCZOS)
-    dst = r"D:\work\go-lang\mise-gui-go\mise-gui-go\resources\icon.png"
+    dst = os.path.normpath(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "resources", "icon.png",
+    ))
     out.save(dst, "PNG")
     print("wrote", dst, out.size)
 

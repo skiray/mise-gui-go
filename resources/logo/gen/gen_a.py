@@ -1,5 +1,10 @@
 """Generate the connected-script Mgg logo path and write an SVG."""
 
+import os
+import tempfile
+
+DRAFT = os.path.join(tempfile.gettempdir(), "logo-draft")
+
 TOP = 224      # bowl top (x-height line)
 BASE = 330     # baseline
 R = 50         # bowl radius
@@ -74,6 +79,7 @@ SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="51
 if __name__ == "__main__":
     d = mgg_path()
     svg = SVG.format(bg="#0F172A", fg="#22C55E", dx=0, dy=-42, d=d)
-    with open(r"C:\Users\user\AppData\Local\Temp\logo-draft\a2.svg", "w") as f:
+    os.makedirs(DRAFT, exist_ok=True)
+    with open(os.path.join(DRAFT, "a2.svg"), "w", encoding="utf-8") as f:
         f.write(svg)
     print("ok")

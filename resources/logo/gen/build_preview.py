@@ -2,6 +2,7 @@
 
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_a
@@ -144,7 +145,9 @@ Accent <code>#22C55E</code> / Text <code>#F8FAFC</code> / 底色 <code>#0F172A</
 </div></body></html>
 """
 
-out = r"C:\Users\user\AppData\Local\Temp\logo-draft\preview.html"
+out_dir = os.path.join(tempfile.gettempdir(), "logo-draft")
+os.makedirs(out_dir, exist_ok=True)
+out = os.path.join(out_dir, "preview.html")
 with open(out, "w", encoding="utf-8") as f:
     f.write(HTML)
 print("wrote", out)

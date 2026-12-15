@@ -13,21 +13,24 @@ Outputs:
 import os
 import subprocess
 import sys
+import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
 
-DRAFT = r"C:\Users\user\AppData\Local\Temp\logo-draft"
-OUT = r"D:\work\go-lang\mise-gui-go\mise-gui-go\resources\logo"
-EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+HERE = os.path.dirname(os.path.abspath(__file__))
+DRAFT = os.path.join(tempfile.gettempdir(), "logo-draft")
+OUT = os.path.normpath(os.path.join(HERE, ".."))
+EDGE = os.environ.get("MSEDGE", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 
 GREEN = "#22C55E"
 NAVY = "#182235"   # theme Text (light side)
 WHITE = "#F8FAFC"  # theme Text (dark side)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
 import gen_a  # noqa: E402  (provides mgg_path)
 
 os.makedirs(OUT, exist_ok=True)
+os.makedirs(DRAFT, exist_ok=True)
 
 SCRIPT_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <!-- mise gui go mark: one continuous stroke, Mgg. Regenerate: logo-draft/gen_a.py -->

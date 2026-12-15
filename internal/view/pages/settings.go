@@ -115,7 +115,7 @@ func settingsView(app *store.App) {
 
 			ui.Column().Style(settingsCard).Children(func() {
 				ui.Text(app.T("settings.about")).Style(sectionHi)
-				ui.Text(app.T("settings.aboutLine")).Style(body)
+				ui.Text(app.T("settings.aboutLine", app.Version)).Style(body)
 				ui.Text(func() string {
 					if dir := app.DataDir(); dir != "" {
 						return app.T("settings.dataDir", dir)

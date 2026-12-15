@@ -4,7 +4,7 @@
 
 ## 这些文件怎么来的
 
-2026-12-12 在本机（Windows 11，mise 2026.12.6，`C:\Users\user\.local\bin\mise.exe`）抓取：
+2026-12-12 在 Windows 11、mise 2026.12.6 上抓取（用户目录路径已脱敏）：
 
 ```powershell
 cd $env:USERPROFILE
@@ -36,3 +36,5 @@ mise ls --project --json            > testdata/ls-project.json
 - 换机器做验收。
 
 `internal/mise/*_test.go` 里的测试会在夹具缺失时直接失败，空夹具处会 `t.Skip` 并说明原因。
+
+夹具里的用户目录统一写成 `user`，仅用于示例，不对应任何真实机器。

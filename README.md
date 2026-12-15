@@ -78,11 +78,11 @@ open build/darwin-arm64/mise-gui-go.app
 
 ## 环境
 
-| 依赖 | 版本 | 本机位置 |
+| 依赖 | 版本 | 说明 |
 |---|---|---|
-| Go | ≥ 1.27.3 | `C:\Program Files\Go\bin`（机器级 PATH 已包含，**旧终端要重开**） |
+| Go | ≥ 1.27.3 | 需在 PATH 中；升级后旧终端要重开 |
 | MyGo | v1.0.0-beta.12（`go.mod` 里用 `tool` 指令锁定） | 由 `go tool mygo` 提供 |
-| mise | 2026.12.6 | `C:\Users\user\.local\bin\mise.exe` |
+| mise | 2026.12.6 | 需在 PATH 或常见安装位置，应用会自动检测 |
 
 macOS 已在 macOS 27.2.1 / arm64、Go 1.27.5、mise 2026.12.6 上验证（定位、系统信息、取消、测试与构建）。
 
@@ -167,7 +167,7 @@ testdata/               真机抓的 mise JSON 夹具，见 testdata/README.md
 `internal/store` 再对每个目录跑一次 `mise ls --project --json`，并和 `mise ls --global --json` 比对：
 请求版本不同就是「覆盖」。打包时也有单元测（临时目录树）与真机集成测（真 mise，0.16 s）。
 
-实测：`D:\work` 共 1075 个目录，纯文件系统扫描 **154 ms**；带项目的临时树一次扫描 + 覆盖判定 **0.16 s**。
+实测：一个约 1075 个目录的代码目录，纯文件系统扫描 **154 ms**；带项目的临时树一次扫描 + 覆盖判定 **0.16 s**。
 
 压测（`internal/project/stress_test.go`）：**200 个项目 / 4200 个文件，文件系统扫描 45 ms**；
 覆盖判定 40 个项目 × 60 ms 延迟实测 **618 ms**（4 并发；串行需 2.4 s），说明并发上界生效。

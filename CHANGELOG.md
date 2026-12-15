@@ -39,6 +39,12 @@
 
 - **调查，未改动代码**：macOS 的交叉编译与打包已验证可行——`darwin/arm64`、`darwin/amd64` 均编译通过，`go vet` 在 darwin 下零报告，`mygo build -platform darwin/universal` 从 Windows 上成功产出 `mise-gui-go.app`（30.4 MB）。但运行时仍有四处平台假设：找不到 mise（`locate.go` 用 `LOCALAPPDATA`/`USERPROFILE` 拼 `.exe` 路径）、仪表盘系统卡只有架构（`sysinfo_other.go` 只返回 `Arch`）、取消操作只杀父进程不杀进程树、引导页文案写死 winget。分发还需 Developer ID 签名与公证。这四处假设随后在 2026-12-15 的「macOS 适配」小节中修复。
 
+### 隐私清理（2026-12-15）
+
+- **文档、夹具与脚本脱敏**：去掉真实用户目录与本地绝对路径，夹具里的用户目录统一写成 `user`；Logo 生成脚本改用仓库相对路径和系统临时目录。
+- **截图重新生成**：`docs/preview-*.png` 改用 `ui.Tester` 与合成数据在无窗口环境生成，不再包含真实用户名或本机路径；设置页「关于」行改为读取当前版本号，不再写死 v0.1.0。
+- **历史重写**：提交历史中的相同路径字符串与作者/提交者个人邮箱一并替换为脱敏值（GitHub noreply）。
+
 ## 0.2.0 · 2026-12-14
 
 ### 稳健性与发布准备（2026-12-14）
