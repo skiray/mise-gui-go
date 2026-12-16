@@ -7,7 +7,8 @@ import (
 	"os/exec"
 )
 
-// hideWindow does nothing away from Windows.
+// hideWindow has nothing to do here: this platform has neither a window to
+// hide (Windows) nor a process group to set (Unix).
 func hideWindow(cmd *exec.Cmd) {}
 
 // killTree ends the process the command started.
