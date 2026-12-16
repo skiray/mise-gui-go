@@ -1,6 +1,8 @@
 package shell
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -167,6 +169,63 @@ func TestActionBarIsInSight(t *testing.T) {
 			if r.Y > size.h-120 {
 				t.Errorf("%s: the action bar is at y=%.0f, below the fold of a %.0f-tall window",
 					page, r.Y, size.h)
+			}
+		}
+	}
+}
+
+// TestLayoutPanesKeepChromeInSight checks the tools and config pages at
+// short heights. They render outside the shell's scroll view — their lists
+// scroll on their own — so their chrome (pane titles, toolbars, the
+// editor's button row) has to stay inside the window; content past the
+// bottom edge there is unreachable, and the right-edge checks above cannot
+// see it. The anchors are chrome texts on purpose: a pane's listing may
+// legitimately scroll past the fold.
+func TestLayoutPanesKeepChromeInSight(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	if err := os.WriteFile(path, []byte("[tools]\nnode = \"22\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MISE_GLOBAL_CONFIG_FILE", path)
+
+	for _, size := range []struct{ w, h float32 }{{960, 700}, {1280, 640}} {
+		for _, page := range []string{store.PageTools, store.PageConfig} {
+			app := layoutApp()
+			app.SetSettingsPath(filepath.Join(dir, "settings.json"))
+			if err := app.OpenConfig(path); err != nil {
+				t.Fatal(err)
+			}
+			var anchors []string
+			switch page {
+			case store.PageTools:
+				// With a tool selected the right pane's action row shows
+				// too; it is the only way to install, upgrade or uninstall.
+				app.Selected.Set("node")
+				anchors = []string{
+					app.T("tools.title"), app.T("tools.installTool"), app.T("tools.upgrade"),
+				}
+			case store.PageConfig:
+				// With a file open the editor's button row shows; it is the
+				// only way to save.
+				anchors = []string{
+					app.T("config.files"), app.T("config.structured"), app.T("config.save"),
+				}
+			}
+			app.Page.Set(page)
+			tt := ui.NewTester(func() { View(app) }, size.w, size.h)
+			tt.Frame()
+			for _, s := range anchors {
+				r, ok := tt.Find(s)
+				if !ok {
+					t.Errorf("%s at %.0f×%.0f: %q is not on the page; texts: %v",
+						page, size.w, size.h, s, tt.Texts())
+					continue
+				}
+				if r.Y+r.H > size.h+1 {
+					t.Errorf("%s at %.0f×%.0f: %q runs past the window's bottom edge (bottom %.0f)",
+						page, size.w, size.h, s, r.Y+r.H)
+				}
 			}
 		}
 	}
