@@ -174,13 +174,30 @@ func TestActionBarIsInSight(t *testing.T) {
 	}
 }
 
+// checkChromeInSight reports anchors that are missing or drawn outside the
+// window. The tools and config pages render outside the shell's scroll view —
+// their lists scroll on their own — so content past an edge there is
+// unreachable, and the right-edge checks above cannot see it.
+func checkChromeInSight(t *testing.T, tt *ui.Tester, what string, w, h float32, anchors []string) {
+	t.Helper()
+	for _, s := range anchors {
+		r, ok := tt.Find(s)
+		if !ok {
+			t.Errorf("%s: %q is not on the page; texts: %v", what, s, tt.Texts())
+			continue
+		}
+		if r.X < -1 || r.Y < -1 || r.X+r.W > w+1 || r.Y+r.H > h+1 {
+			t.Errorf("%s: %q is outside the %.0f×%.0f window: x=%.1f y=%.1f w=%.1f h=%.1f",
+				what, s, w, h, r.X, r.Y, r.W, r.H)
+		}
+	}
+}
+
 // TestLayoutPanesKeepChromeInSight checks the tools and config pages at
-// short heights. They render outside the shell's scroll view — their lists
-// scroll on their own — so their chrome (pane titles, toolbars, the
-// editor's button row) has to stay inside the window; content past the
-// bottom edge there is unreachable, and the right-edge checks above cannot
-// see it. The anchors are chrome texts on purpose: a pane's listing may
-// legitimately scroll past the fold.
+// short heights. Their chrome (toolbar buttons, section headings, the
+// editor's button row) has to stay inside the window. The anchors are
+// unique to the pane: the page title and sidebar share words with pane
+// titles, and Find would return whichever comes first in the tree.
 func TestLayoutPanesKeepChromeInSight(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
@@ -189,7 +206,13 @@ func TestLayoutPanesKeepChromeInSight(t *testing.T) {
 	}
 	t.Setenv("MISE_GLOBAL_CONFIG_FILE", path)
 
-	for _, size := range []struct{ w, h float32 }{{960, 700}, {1280, 640}} {
+	for _, size := range []struct {
+		name string
+		w, h float32
+	}{
+		{"960x640", 960, 640}, {"960x700", 960, 700},
+		{"1280x640", 1280, 640}, {"1280x820", 1280, 820},
+	} {
 		for _, page := range []string{store.PageTools, store.PageConfig} {
 			app := layoutApp()
 			app.SetSettingsPath(filepath.Join(dir, "settings.json"))
@@ -203,7 +226,10 @@ func TestLayoutPanesKeepChromeInSight(t *testing.T) {
 				// too; it is the only way to install, upgrade or uninstall.
 				app.Selected.Set("node")
 				anchors = []string{
-					app.T("tools.title"), app.T("tools.installTool"), app.T("tools.upgrade"),
+					app.T("tools.installTool"),
+					app.T("tools.installNew"), app.T("tools.upgrade"),
+					app.T("tools.upgradeBump"), app.T("tools.prune"),
+					app.T("tools.uninstallTool"), app.T("tools.versions"),
 				}
 			case store.PageConfig:
 				// With a file open the editor's button row shows; it is the
@@ -215,18 +241,23 @@ func TestLayoutPanesKeepChromeInSight(t *testing.T) {
 			app.Page.Set(page)
 			tt := ui.NewTester(func() { View(app) }, size.w, size.h)
 			tt.Frame()
-			for _, s := range anchors {
-				r, ok := tt.Find(s)
-				if !ok {
-					t.Errorf("%s at %.0f×%.0f: %q is not on the page; texts: %v",
-						page, size.w, size.h, s, tt.Texts())
-					continue
-				}
-				if r.Y+r.H > size.h+1 {
-					t.Errorf("%s at %.0f×%.0f: %q runs past the window's bottom edge (bottom %.0f)",
-						page, size.w, size.h, s, r.Y+r.H)
+			checkChromeInSight(t, tt, page+" at "+size.name, size.w, size.h, anchors)
+
+			if page == store.PageConfig {
+				// Confirming a change adds the diff and the real
+				// Write/Cancel buttons below the editor. Saving is only
+				// possible while that bar stays inside the window too.
+				app.Editor().Buffer.Set("[tools]\nnode = \"20\"\n")
+				tt.Frame()
+				if err := tt.Click(app.T("config.save")); err != nil {
+					t.Errorf("config at %s: click %q: %v", size.name, app.T("config.save"), err)
+				} else {
+					tt.Frame()
+					pendingAnchors := append(append([]string{}, anchors...), app.T("config.confirm"), app.T("config.write"), app.T("config.cancel"))
+					checkChromeInSight(t, tt, "config pending at "+size.name, size.w, size.h, pendingAnchors)
 				}
 			}
+			tt.Close()
 		}
 	}
 }

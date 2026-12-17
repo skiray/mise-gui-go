@@ -94,9 +94,10 @@ func configView(app *store.App) {
 					})
 				})
 
-				// The editor takes the room the pane has; a floor keeps it
-				// usable before anything is staged.
-				editor.View(st).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(420))
+				// The editor takes the room the pane has. No fixed floor:
+				// when the diff is open the confirmation bar has to fit
+				// below it even in the shortest window.
+				editor.View(st).Style(s.Width(s.Fill), s.Grow(1))
 
 				if app.ConfigPending.Get() {
 					confirmSaveBar(app)
